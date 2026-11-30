@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+**/dist
+**/.next
+**/.turbo
+**/next-env.d.ts
+**/AGENTS.md
+*.md

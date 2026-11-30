@@ -1,9 +1,5 @@
 {
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "rules": {
-    "typescript/no-explicit-any": "off",
-    "typescript/no-floating-promises": "error"
-  },
+  "extends": ["../../packages/config/oxlint.json"],
   "env": {
     "node": true
   }

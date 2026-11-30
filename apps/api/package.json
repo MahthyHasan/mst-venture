@@ -9,34 +9,41 @@
     "build": "nest build",
     "start": "node dist/main.js",
     "start:debug": "nest start --debug --watch",
-    "format": "prettier --write \"src/**/*.ts\"",
     "lint": "oxlint --type-aware src/ test/",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run && vitest run --config ./vitest.config.e2e.ts",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:integration": "vitest run --config ./vitest.integration.config.ts"
   },
   "dependencies": {
-    "@nestjs/common": "^12.0.1",
-    "@nestjs/core": "^12.0.1",
+    "@mst/config": "workspace:*",
+    "@mst/db": "workspace:*",
+    "@nestjs/common": "catalog:",
+    "@nestjs/core": "catalog:",
+    "@nestjs/mongoose": "^12.0.2",
     "@nestjs/platform-express": "^12.0.1",
-    "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.1"
+    "ioredis": "^6.1.0",
+    "mongoose": "catalog:",
+    "nestjs-pino": "^5.3.2",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
+    "reflect-metadata": "catalog:",
+    "rxjs": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@nestjs/cli": "^12.0.0",
     "@nestjs/schematics": "^12.0.0",
-    "@nestjs/testing": "^12.0.1",
+    "@nestjs/testing": "catalog:",
     "@types/express": "^5.0.0",
-    "@types/node": "^22",
+    "@types/node": "catalog:",
     "@types/supertest": "^7.0.0",
     "@vitest/coverage-v8": "^4.1.2",
-    "oxlint": "^1.58.0",
-    "oxlint-tsgolint": "^7.0.2001",
-    "prettier": "^3.4.2",
-    "source-map-support": "^0.5.21",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "supertest": "^7.0.0",
-    "typescript": "^6.0.2",
+    "typescript": "catalog:",
     "vite": "^8.0.0",
-    "vitest": "^4.1.2"
+    "vitest": "catalog:"
   }
 }

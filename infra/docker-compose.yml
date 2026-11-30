@@ -1,0 +1,64 @@
+# Local development services only. Never use these settings in production:
+# MongoDB and Redis run without authentication and listen on this machine only.
+# Ports differ from the defaults so other local projects are not disturbed.
+name: mstventure
+
+services:
+  mongo:
+    image: mongo:8
+    command: ['--replSet', 'rs0', '--bind_ip_all', '--port', '27027']
+    ports:
+      - '127.0.0.1:27027:27027'
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      # Creates the single-node replica set on first start, then waits for a primary.
+      test:
+        - CMD
+        - mongosh
+        - --port
+        - '27027'
+        - --quiet
+        - --eval
+        - "try { rs.status() } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27027' }] }) } if (!db.hello().isWritablePrimary) quit(1)"
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    # noeviction is required by BullMQ so queued jobs are never dropped.
+    command:
+      [
+        'redis-server',
+        '--appendonly',
+        'yes',
+        '--maxmemory-policy',
+        'noeviction',
+      ]
+    ports:
+      - '127.0.0.1:6390:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # S3-compatible storage for local file uploads (used from task P2-07).
+  storage:
+    image: adobe/s3mock:4.7.0
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: mstventure-local
+      COM_ADOBE_TESTING_S3MOCK_STORE_ROOT: /data
+      COM_ADOBE_TESTING_S3MOCK_STORE_RETAIN_FILES_ON_EXIT: 'true'
+    ports:
+      - '127.0.0.1:9190:9090'
+    volumes:
+      - storage_data:/data
+
+volumes:
+  mongo_data:
+  redis_data:
+  storage_data:

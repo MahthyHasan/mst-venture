@@ -11,6 +11,23 @@ Node 22.13 or later, pnpm 10, Git, Docker Desktop.
 
 pnpm scripts run on the Node version pinned in `pnpm-workspace.yaml` (pnpm downloads it once). NestJS 12 tooling needs that newer version, so use `pnpm` commands instead of calling `node` or `nest` directly.
 
+## First-time setup
+
+```bash
+pnpm install
+cp .env.example .env
+pnpm infra:up      # MongoDB, Redis and local file storage in Docker
+pnpm db:reset      # creates the database with both markets
+pnpm dev
+```
+
+| Local service | Address |
+|---|---|
+| MongoDB | localhost:27027 |
+| Redis | localhost:6390 |
+| File storage (S3 mock) | http://localhost:9190 |
+| API health | http://localhost:4000/api/v1/health |
+
 ## Apps
 
 | App | Folder | Local address |
@@ -30,6 +47,11 @@ pnpm dev
 pnpm lint
 pnpm typecheck
 pnpm test
+pnpm test:integration   # needs pnpm infra:up
+pnpm format
+pnpm db:migrate         # apply new migrations
+pnpm db:seed
+pnpm infra:down         # stop services, keeping data
 ```
 
 ## Branch rules

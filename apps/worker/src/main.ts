@@ -1,9 +1,18 @@
+import { loadRootEnv, parseEnv, workerEnvSchema } from '@mst/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 
-// The worker runs jobs and schedules only, so it has no HTTP server.
-async function bootstrap() {
-  const app = await NestFactory.createApplicationContext(AppModule);
-  app.enableShutdownHooks();
+function checkEnv(): void {
+  try {
+    loadRootEnv();
+    parseEnv(workerEnvSchema);
+  } catch (error) {
+    console.error((error as Error).message);
+    process.exit(1);
+  }
 }
-await bootstrap();
+
+// The worker runs jobs and schedules only, so it has no HTTP server.
+checkEnv();
+const app = await NestFactory.createApplicationContext(AppModule);
+app.enableShutdownHooks();

@@ -13,7 +13,7 @@ Based on [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) version 2. "Plan §" r
 
 | Phase | Name | Tasks | Days | Weeks | Status |
 |---|---|---|---|---|---|
-| P0 | Foundation | 14 | 15 | 1-3 | In progress (2 of 14) |
+| P0 | Foundation | 14 | 15 | 1-3 | In progress (7 of 14) |
 | P1 | Identity, access and markets | 11 | 20 | 4-7 | Not started |
 | P2 | Addresses, zones and catalog | 13 | 25 | 8-12 | Not started |
 | P3 | Inventory and procurement | 12 | 20 | 13-16 | Not started |
@@ -69,19 +69,19 @@ Based on [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) version 2. "Plan §" r
 - [x] **P0-02 · Scaffold the five apps** (1 d)
   Create `web`, `portal` and `driver` (Next.js) and `api` and `worker` (NestJS). Give each its own port; run the worker without an HTTP server.
   *Done when:* all five start together. *Needs:* P0-01.
-- [ ] **P0-03 · Shared configuration** (1 d)
+- [x] **P0-03 · Shared configuration** (1 d)
   Shared TypeScript strict, lint and format settings; environment variables validated at startup; `.env.example`.
   *Done when:* a missing variable stops startup with a clear message.
-- [ ] **P0-04 · Project rules for AI tools** (0.5 d)
+- [x] **P0-04 · Project rules for AI tools** (0.5 d)
   Write `CLAUDE.md` with the architecture rules, money and quantity rules, scoping rule and testing expectations (Plan §3, §4, §6).
   *Done when:* the file is committed and used in AI sessions.
-- [ ] **P0-05 · Local services** (1 d)
+- [x] **P0-05 · Local services** (1 d)
   Docker Compose for a single-node MongoDB replica set, Redis and S3-compatible storage.
   *Done when:* a test transaction succeeds locally.
-- [ ] **P0-06 · Database package** (1.5 d)
+- [x] **P0-06 · Database package** (1.5 d)
   Create `packages/db` with connection handling, base schema fields, migration tool and repeatable LK and QA seed data.
   *Done when:* one command rebuilds an empty database with both markets. *Needs:* P0-05.
-- [ ] **P0-07 · API skeleton** (1.5 d)
+- [x] **P0-07 · API skeleton** (1.5 d)
   Versioned `/api/v1`, standard error format, request IDs, structured logging, validation pipe and health checks.
   *Done when:* health reports database and Redis status.
 - [ ] **P0-08 · Contracts and API client** (1 d)

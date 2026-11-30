@@ -10,9 +10,19 @@
     "dev": "turbo run dev",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
-    "test": "turbo run test"
+    "test": "turbo run test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test:integration": "turbo run test:integration --concurrency=1",
+    "infra:up": "docker compose -f infra/docker-compose.yml up -d --wait",
+    "infra:down": "docker compose -f infra/docker-compose.yml down",
+    "infra:logs": "docker compose -f infra/docker-compose.yml logs -f",
+    "db:migrate": "turbo run build --filter=@mst/db && pnpm --filter @mst/db run migrate",
+    "db:seed": "turbo run build --filter=@mst/db && pnpm --filter @mst/db run seed",
+    "db:reset": "turbo run build --filter=@mst/db && pnpm --filter @mst/db run reset"
   },
   "devDependencies": {
+    "prettier": "^3.4.2",
     "turbo": "^2.11.13"
   }
 }
