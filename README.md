@@ -56,6 +56,12 @@ pnpm db:seed
 pnpm infra:down         # stop services, keeping data
 ```
 
+## Signing in (API only so far)
+
+`POST /api/v1/auth/register` and `/auth/login` return a 15-minute access token and a refresh token. Send the access token as `Authorization: Bearer <token>`. A refresh token works once; using an old one signs that session out. The web apps have no sign-in screens yet.
+
+After pulling changes, run `pnpm install` and `pnpm db:migrate`, and compare your `.env` with `.env.example`.
+
 ## Branch rules
 
 - `main` is always deployable.

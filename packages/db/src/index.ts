@@ -1,5 +1,6 @@
 export * from './connection.js';
 export * from './countries.js';
+export * from './identity-models.js';
 export * from './migrate.js';
 export * from './models.js';
 export * from './reset.js';

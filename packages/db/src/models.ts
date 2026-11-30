@@ -1,5 +1,6 @@
 import { CURRENCY_CODES } from '@mst/contracts';
 import { Schema, type Connection } from 'mongoose';
+import { sessionSchema, userSchema } from './identity-models.js';
 import { baseSchemaOptions, tenantFields } from './schema.js';
 
 export const organizationSchema = new Schema(
@@ -31,5 +32,9 @@ export function getModels(connection: Connection) {
       'organizations',
     ),
     Market: connection.model('Market', marketSchema, 'markets'),
+    User: connection.model('User', userSchema, 'users'),
+    Session: connection.model('Session', sessionSchema, 'sessions'),
   };
 }
+
+export type Models = ReturnType<typeof getModels>;

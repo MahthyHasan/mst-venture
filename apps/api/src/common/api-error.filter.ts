@@ -1,4 +1,5 @@
 import type { ApiErrorBody } from '@mst/contracts';
+import { DomainError, type DomainErrorCode } from '@mst/domain';
 import {
   ArgumentsHost,
   Catch,
@@ -8,6 +9,12 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+
+const domainStatus: Record<DomainErrorCode, HttpStatus> = {
+  UNAUTHENTICATED: HttpStatus.UNAUTHORIZED,
+  CONFLICT: HttpStatus.CONFLICT,
+  NOT_FOUND: HttpStatus.NOT_FOUND,
+};
 
 function codeFor(status: number): string {
   return HttpStatus[status] ?? 'ERROR';
@@ -40,6 +47,11 @@ export class ApiErrorFilter implements ExceptionFilter {
   }
 
   private describe(exception: unknown) {
+    if (exception instanceof DomainError) {
+      const status = domainStatus[exception.code];
+      return { status, code: codeFor(status), message: exception.message };
+    }
+
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
       const payload = exception.getResponse();

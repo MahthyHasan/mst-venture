@@ -14,6 +14,7 @@ Read [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) for design and [TASKS.md](
 | `packages/db` | Schemas, migrations, seed data |
 | `packages/contracts` | API schemas, route list, OpenAPI document, typed client |
 | `packages/ui` | Design tokens and shared React components |
+| `packages/domain` | Business rules, shared by API and worker |
 | `infra` | Local services (Docker Compose) |
 
 ## Commands (from the root)
@@ -32,7 +33,7 @@ Use `pnpm`, not `node` or `npm`: the project pins its own Node version.
 ## Architecture rules
 
 1. Modular monolith. No microservices.
-2. Business logic belongs in `packages/domain` (created with the first business module) and is shared by API and worker.
+2. Business logic belongs in `packages/domain` and is shared by API and worker. Services are plain classes; NestJS modules in the apps construct them.
 3. Clients never calculate authoritative price, tax, delivery fee or stock.
 4. A module uses another module only through its exported services, never its collections.
 5. Redis is never the only record of work. Write critical events to `outboxEvents` in the same transaction as the change.
@@ -54,6 +55,8 @@ Use `pnpm`, not `node` or `npm`: the project pins its own Node version.
 - Every sensitive request checks, in order: authenticated, permission, country/branch/warehouse scope, record ownership, current state.
 - Operational records carry `organizationId` and `countryCode` (`tenantFields`). Queries must be scoped.
 - Deny by default. Hiding a button is not authorization.
+- Every API route requires sign-in unless it is marked `@Public()` and declared `access: 'public'` in `apiRoutes`.
+- Business rules refuse requests with `DomainError`.
 - Never log secrets, tokens, request headers or personal data. Never commit `.env`.
 
 ## Database rules

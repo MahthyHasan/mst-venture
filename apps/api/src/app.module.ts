@@ -3,6 +3,7 @@ import type { ApiEnv } from '@mst/config';
 import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { LoggerModule } from 'nestjs-pino';
+import { AuthModule } from './auth/auth.module.js';
 import { loggerOptions } from './common/logger.js';
 import { HealthModule } from './health/health.module.js';
 import { MarketsModule } from './markets/markets.module.js';
@@ -19,6 +20,7 @@ export class AppModule {
         MongooseModule.forRoot(env.MONGODB_URI, connectionOptions),
         HealthModule.register(env.REDIS_URL),
         MarketsModule,
+        AuthModule.register(env.JWT_SECRET),
       ],
     };
   }

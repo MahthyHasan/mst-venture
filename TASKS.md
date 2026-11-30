@@ -14,7 +14,7 @@ Based on [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) version 2. "Plan §" r
 | Phase | Name | Tasks | Days | Weeks | Status |
 |---|---|---|---|---|---|
 | P0 | Foundation | 14 | 15 | 1-3 | In progress (9 of 14) |
-| P1 | Identity, access and markets | 11 | 20 | 4-7 | Not started |
+| P1 | Identity, access and markets | 11 | 20 | 4-7 | In progress (2 of 11) |
 | P2 | Addresses, zones and catalog | 13 | 25 | 8-12 | Not started |
 | P3 | Inventory and procurement | 12 | 20 | 13-16 | Not started |
 | P4 | Storefront and cart | 11 | 25 | 17-21 | Not started |
@@ -33,7 +33,7 @@ Based on [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) version 2. "Plan §" r
 |---|---|---|---|---|
 | [ ] | Q-01 | One management portal with role-based modules? | Yes | Week 1 |
 | [ ] | Q-02 | Launch languages? | English and Arabic | Week 1 |
-| [ ] | Q-03 | One customer account for both countries? | Yes | Week 2 |
+| [ ] | Q-03 | One customer account for both countries? | Yes (built this way in P1-01) | Week 2 |
 | [ ] | Q-04 | Can buyers pay in their own currency? | No, destination currency only | Week 3 |
 | [ ] | Q-05 | Cash on delivery when the buyer is abroad? | Off by default | Week 3 |
 | [ ] | Q-06 | Product scope? | Groceries and household essentials | Week 3 |
@@ -112,12 +112,14 @@ Based on [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) version 2. "Plan §" r
 
 **Goal:** secure accounts and country isolation. **Exit:** staff of one country cannot read or change the other's records.
 
-- [ ] **P1-01 · Users and password login** (3 d)
+- [x] **P1-01 · Users and password login** (3 d)
   User model, customer registration and login, Argon2id hashing, normalized email and phone with unique indexes.
   *Done when:* duplicates are rejected and tests pass.
-- [ ] **P1-02 · Sessions and tokens** (2 d)
+  *Status:* done; awaiting the developer's line-by-line review. Login has no rate limit until P1-08.
+- [x] **P1-02 · Sessions and tokens** (2 d)
   Short-lived access tokens, rotating hashed refresh tokens, reuse detection, logout and revocation.
   *Done when:* a reused refresh token revokes the session.
+  *Status:* done; awaiting the developer's line-by-line review.
 - [ ] **P1-03 · OTP and password reset** (2 d)
   SMS and email adapters with local mocks; expiring, single-use codes with attempt limits.
   *Done when:* expired, reused and wrong codes fail. *Needs:* B-04 for real SMS.

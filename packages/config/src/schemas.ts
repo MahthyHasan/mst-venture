@@ -31,9 +31,20 @@ export const workerEnvSchema = z.object({
   REDIS_URL: redisUrl,
 });
 
-export const apiEnvSchema = workerEnvSchema.extend({
-  API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
-});
+export const apiEnvSchema = workerEnvSchema
+  .extend({
+    API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+    /** Signs access tokens. */
+    JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
+  })
+  .refine(
+    (env) =>
+      env.NODE_ENV !== 'production' || !env.JWT_SECRET.startsWith('dev-only'),
+    {
+      path: ['JWT_SECRET'],
+      message: 'the development example cannot be used in production',
+    },
+  );
 
 export type DbEnv = z.output<typeof dbEnvSchema>;
 export type WorkerEnv = z.output<typeof workerEnvSchema>;

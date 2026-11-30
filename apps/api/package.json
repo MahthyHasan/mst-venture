@@ -19,6 +19,7 @@
     "@mst/config": "workspace:*",
     "@mst/contracts": "workspace:*",
     "@mst/db": "workspace:*",
+    "@mst/domain": "workspace:*",
     "@nestjs/common": "catalog:",
     "@nestjs/core": "catalog:",
     "@nestjs/mongoose": "^12.0.2",
