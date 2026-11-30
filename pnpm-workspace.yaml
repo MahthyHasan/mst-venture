@@ -1,0 +1,10 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# Node version used for all pnpm scripts in this project
+useNodeVersion: 22.23.5
+
+ignoredBuiltDependencies:
+  - sharp
+  - unrs-resolver
