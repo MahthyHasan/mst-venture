@@ -1,5 +1,5 @@
+import { CURRENCY_CODES } from '@mst/contracts';
 import { Schema, type Connection } from 'mongoose';
-import { CURRENCY_CODES } from './countries.js';
 import { baseSchemaOptions, tenantFields } from './schema.js';
 
 export const organizationSchema = new Schema(

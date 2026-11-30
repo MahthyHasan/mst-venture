@@ -5,16 +5,20 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { LoggerModule } from 'nestjs-pino';
 import { loggerOptions } from './common/logger.js';
 import { HealthModule } from './health/health.module.js';
+import { MarketsModule } from './markets/markets.module.js';
+import { OpenApiController } from './openapi/openapi.controller.js';
 
 @Module({})
 export class AppModule {
   static register(env: ApiEnv): DynamicModule {
     return {
       module: AppModule,
+      controllers: [OpenApiController],
       imports: [
         LoggerModule.forRoot(loggerOptions(env.LOG_LEVEL)),
         MongooseModule.forRoot(env.MONGODB_URI, connectionOptions),
         HealthModule.register(env.REDIS_URL),
+        MarketsModule,
       ],
     };
   }

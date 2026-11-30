@@ -12,6 +12,8 @@ Read [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) for design and [TASKS.md](
 | `apps/worker` | NestJS jobs and schedules, no HTTP server |
 | `packages/config` | Shared TypeScript and lint settings, environment validation |
 | `packages/db` | Schemas, migrations, seed data |
+| `packages/contracts` | API schemas, route list, OpenAPI document, typed client |
+| `packages/ui` | Design tokens and shared React components |
 | `infra` | Local services (Docker Compose) |
 
 ## Commands (from the root)
@@ -65,6 +67,8 @@ Use `pnpm`, not `node` or `npm`: the project pins its own Node version.
 
 - Packages and NestJS apps are ES modules: relative imports end in `.js`; `__dirname` does not exist.
 - Validate input with Zod: `@Body({ schema })`. Environment variables are declared in `packages/config/src/schemas.ts` and `.env.example`.
+- Every public route is listed in `apiRoutes` in `packages/contracts`; controllers return the contract types, and web apps call the API only through its client.
+- Shared components use start and end classes (`ms-`, `pe-`, `text-start`), never left or right, so Arabic layouts mirror.
 - Errors use the shared shape from `ApiErrorFilter`; do not leak internal details.
 - Shared dependency versions live in the `catalog` of `pnpm-workspace.yaml`.
 

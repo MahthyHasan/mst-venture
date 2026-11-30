@@ -1,0 +1,8 @@
+{
+  "extends": "@mst/config/tsconfig/node.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "dom"],
+    "jsx": "react-jsx"
+  },
+  "include": ["src"]
+}

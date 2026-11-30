@@ -1,6 +1,7 @@
+import type { HealthReport, LiveReport } from '@mst/contracts';
 import { Controller, Get, HttpStatus, Res } from '@nestjs/common';
 import type { Response } from 'express';
-import { HealthReport, HealthService } from './health.service.js';
+import { HealthService } from './health.service.js';
 
 @Controller('health')
 export class HealthController {
@@ -8,7 +9,7 @@ export class HealthController {
 
   /** The process is running. Does not check dependencies. */
   @Get('live')
-  live(): { status: 'ok' } {
+  live(): LiveReport {
     return { status: 'ok' };
   }
 

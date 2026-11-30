@@ -27,6 +27,8 @@ pnpm dev
 | Redis | localhost:6390 |
 | File storage (S3 mock) | http://localhost:9190 |
 | API health | http://localhost:4000/api/v1/health |
+| API description (OpenAPI) | http://localhost:4000/api/v1/openapi.json |
+| Design sample (English and Arabic) | http://localhost:3000/design |
 
 ## Apps
 

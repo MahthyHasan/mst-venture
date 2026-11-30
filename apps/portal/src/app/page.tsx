@@ -1,8 +1,21 @@
+import { MarketsFromApi, PageShell, Spinner } from '@mst/ui';
+import { connection } from 'next/server';
+import { Suspense } from 'react';
+
+async function Markets() {
+  // Load on each request, never while building.
+  await connection();
+  return (
+    <MarketsFromApi baseUrl={process.env.API_URL ?? 'http://localhost:4000'} />
+  );
+}
+
 export default function Home() {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-2 p-6">
-      <h1 className="text-3xl font-semibold">MST Venture Portal</h1>
-      <p>Management portal</p>
-    </main>
+    <PageShell title="MST Venture Portal" subtitle="Management portal">
+      <Suspense fallback={<Spinner label="Loading markets" />}>
+        <Markets />
+      </Suspense>
+    </PageShell>
   );
 }

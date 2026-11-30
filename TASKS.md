@@ -13,7 +13,7 @@ Based on [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) version 2. "Plan §" r
 
 | Phase | Name | Tasks | Days | Weeks | Status |
 |---|---|---|---|---|---|
-| P0 | Foundation | 14 | 15 | 1-3 | In progress (7 of 14) |
+| P0 | Foundation | 14 | 15 | 1-3 | In progress (9 of 14) |
 | P1 | Identity, access and markets | 11 | 20 | 4-7 | Not started |
 | P2 | Addresses, zones and catalog | 13 | 25 | 8-12 | Not started |
 | P3 | Inventory and procurement | 12 | 20 | 13-16 | Not started |
@@ -84,16 +84,17 @@ Based on [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) version 2. "Plan §" r
 - [x] **P0-07 · API skeleton** (1.5 d)
   Versioned `/api/v1`, standard error format, request IDs, structured logging, validation pipe and health checks.
   *Done when:* health reports database and Redis status.
-- [ ] **P0-08 · Contracts and API client** (1 d)
+- [x] **P0-08 · Contracts and API client** (1 d)
   Zod schemas in `packages/contracts`, generated OpenAPI document and a typed client for the frontends.
   *Done when:* changing a schema breaks the type check in affected apps.
 - [ ] **P0-09 · CI pipeline** (1 d)
   GitHub Actions for lint, type check, tests, build, secret scan and dependency audit.
   *Done when:* a failing check blocks merging.
+  *Status:* workflow written and its steps rehearsed locally. Open: run it on GitHub and require it before merging.
 - [ ] **P0-10 · Staging environment** (1.5 d)
   Managed database, Redis, containers and storage; Sentry and uptime checks; automatic deployment.
   *Done when:* a merge to the main branch updates staging. *Needs:* P0-09, B-05 (region).
-- [ ] **P0-11 · Design system** (1.5 d)
+- [x] **P0-11 · Design system** (1.5 d)
   Colours, typography, core components and right-to-left support in `packages/ui`.
   *Done when:* a sample page renders correctly in English and Arabic.
 - [ ] **P0-12 · Phone capability test** (1 d)
@@ -105,6 +106,7 @@ Based on [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) version 2. "Plan §" r
 - [ ] **P0-14 · First vertical slice** (0.5 d)
   List markets from MongoDB through the API into all three web apps.
   *Done when:* it works in staging.
+  *Status:* works locally in all three web apps. Open: verify in staging (needs P0-10).
 
 ## P1: Identity, access and markets (20 days)
 

@@ -1,3 +1,4 @@
+import type { ApiErrorBody } from '@mst/contracts';
 import {
   ArgumentsHost,
   Catch,
@@ -7,16 +8,6 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
-
-export interface ApiErrorBody {
-  error: {
-    /** Stable value for clients to branch on. */
-    code: string;
-    message: string;
-    details?: string[];
-    requestId?: string;
-  };
-}
 
 function codeFor(status: number): string {
   return HttpStatus[status] ?? 'ERROR';

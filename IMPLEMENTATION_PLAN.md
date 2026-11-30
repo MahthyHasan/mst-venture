@@ -94,9 +94,9 @@ Tell operations about these limits before launch. Continuous tracking arrives wi
 | Layer | Choice |
 |---|---|
 | Monorepo | pnpm workspaces + Turborepo |
-| Frontends | Next.js (App Router), TypeScript strict, Tailwind CSS, shadcn/ui, next-intl |
+| Frontends | Next.js (App Router), TypeScript strict, Tailwind CSS, shared components in `packages/ui`, next-intl |
 | API and worker | NestJS |
-| Validation and docs | Zod schemas shared with frontends; OpenAPI generated through NestJS Swagger |
+| Validation and docs | Zod schemas shared with frontends; OpenAPI generated from the shared route contracts |
 | Database | MongoDB Atlas, Mongoose with strict schemas, migrate-mongo |
 | Jobs and realtime | BullMQ, Redis, NestJS Socket.IO gateway |
 | Auth | Short-lived JWT, rotating hashed refresh tokens, Argon2id, MFA for privileged staff |

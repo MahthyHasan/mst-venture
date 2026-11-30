@@ -1,8 +1,4 @@
-export const COUNTRY_CODES = ['LK', 'QA'] as const;
-export type CountryCode = (typeof COUNTRY_CODES)[number];
-
-export const CURRENCY_CODES = ['LKR', 'QAR'] as const;
-export type CurrencyCode = (typeof CURRENCY_CODES)[number];
+import type { CountryCode, CurrencyCode } from '@mst/contracts';
 
 export interface MarketDefinition {
   countryCode: CountryCode;

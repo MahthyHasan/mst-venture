@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@mst/config": "workspace:*",
+    "@mst/contracts": "workspace:*",
     "@mst/db": "workspace:*",
     "@nestjs/common": "catalog:",
     "@nestjs/core": "catalog:",

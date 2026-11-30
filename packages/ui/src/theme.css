@@ -1,0 +1,62 @@
+/*
+ * Design tokens shared by the web apps. Import after Tailwind:
+ *   @import 'tailwindcss';
+ *   @import '@mst/ui/theme.css';
+ */
+
+/* Lets Tailwind find the classes used by the shared components. */
+@source './**/*.tsx';
+
+:root {
+  color-scheme: light dark;
+
+  --mst-background: light-dark(#f8faf8, #0d120f);
+  --mst-surface: light-dark(#ffffff, #161d19);
+  --mst-text: light-dark(#17211b, #e8efe9);
+  --mst-muted: light-dark(#56645b, #a3b3a8);
+  --mst-border: light-dark(#d8e0da, #2c3830);
+  --mst-primary: light-dark(#166534, #4ade80);
+  --mst-primary-hover: light-dark(#14532d, #86efac);
+  --mst-on-primary: light-dark(#ffffff, #052e16);
+  --mst-success: light-dark(#166534, #86efac);
+  --mst-success-soft: light-dark(#dcfce7, #123d23);
+  --mst-warning: light-dark(#854d0e, #fde047);
+  --mst-warning-soft: light-dark(#fef9c3, #3f2f08);
+  --mst-danger: light-dark(#b91c1c, #fca5a5);
+  --mst-danger-soft: light-dark(#fee2e2, #450a0a);
+}
+
+@theme inline {
+  --color-background: var(--mst-background);
+  --color-surface: var(--mst-surface);
+  --color-text: var(--mst-text);
+  --color-muted: var(--mst-muted);
+  --color-border: var(--mst-border);
+  --color-primary: var(--mst-primary);
+  --color-primary-hover: var(--mst-primary-hover);
+  --color-on-primary: var(--mst-on-primary);
+  --color-success: var(--mst-success);
+  --color-success-soft: var(--mst-success-soft);
+  --color-warning: var(--mst-warning);
+  --color-warning-soft: var(--mst-warning-soft);
+  --color-danger: var(--mst-danger);
+  --color-danger-soft: var(--mst-danger-soft);
+
+  /* System fonts only, with Arabic-capable fallbacks: no font downloads. */
+  --font-sans:
+    system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans',
+    'Noto Sans Arabic', Tahoma, Arial, sans-serif;
+}
+
+@layer base {
+  body {
+    background: var(--mst-background);
+    color: var(--mst-text);
+    font-family: var(--font-sans);
+  }
+
+  /* Arabic script needs more line height to stay readable. */
+  :lang(ar) {
+    line-height: 1.75;
+  }
+}

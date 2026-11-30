@@ -1,5 +1,5 @@
+import { COUNTRY_CODES } from '@mst/contracts';
 import { Schema, type SchemaOptions } from 'mongoose';
-import { COUNTRY_CODES } from './countries.js';
 
 /**
  * Options every schema uses. Unknown fields are rejected, and collections and

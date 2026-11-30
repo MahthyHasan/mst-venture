@@ -1,3 +1,4 @@
+import type { CheckStatus, HealthReport } from '@mst/contracts';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
 export const HEALTH_CHECKS = Symbol('HEALTH_CHECKS');
@@ -7,13 +8,6 @@ export const HEALTH_TIMEOUT_MS = 2_000;
 export interface HealthCheck {
   name: string;
   check(): Promise<unknown>;
-}
-
-export type CheckStatus = 'up' | 'down';
-
-export interface HealthReport {
-  status: 'ok' | 'error';
-  checks: Record<string, { status: CheckStatus }>;
 }
 
 @Injectable()
