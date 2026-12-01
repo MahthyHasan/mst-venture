@@ -15,6 +15,7 @@ import {
 import { useState } from 'react';
 import { ActivityView } from './activity-view';
 import { CatalogView } from './catalog-view';
+import { InventoryView } from './inventory-view';
 import { InviteAccept } from './invite-accept';
 import { MessagesView } from './messages-view';
 import { MfaRequired, SecurityView } from './security-view';
@@ -31,6 +32,7 @@ type Page =
   | 'orders'
   | 'products'
   | 'stock'
+  | 'inventory'
   | 'activity'
   | 'catalog'
   | 'team'
@@ -43,6 +45,7 @@ const PAGES: { id: Page; label: string; icon: typeof Icon.home }[] = [
   { id: 'orders', label: 'Orders', icon: Icon.list },
   { id: 'products', label: 'Products', icon: Icon.box },
   { id: 'stock', label: 'Prices and stock', icon: Icon.tag },
+  { id: 'inventory', label: 'Inventory', icon: Icon.box },
   { id: 'activity', label: 'Activity', icon: Icon.clock },
   { id: 'catalog', label: 'Catalog', icon: Icon.tag },
   { id: 'team', label: 'Team', icon: Icon.user },
@@ -139,10 +142,12 @@ function Workspace({ client, user }: { client: SessionClient; user: User }) {
   const admin = user.roles.some(
     (r) => r.role === 'super_admin' || r.role === 'country_admin',
   );
+  const warehouse = user.roles.some((r) => r.role === 'warehouse_staff');
   const pages = PAGES.filter(
     (p) =>
       (groupAdmin || !GROUP_ONLY.includes(p.id)) &&
-      (admin || !ADMIN_ONLY.includes(p.id)),
+      (admin || !ADMIN_ONLY.includes(p.id)) &&
+      (admin || warehouse || p.id !== 'inventory'),
   );
 
   const nav = (
@@ -250,6 +255,8 @@ function Workspace({ client, user }: { client: SessionClient; user: User }) {
           />
         ) : page === 'stock' ? (
           <StockView client={client} userId={user.id} scope={scope} />
+        ) : page === 'inventory' && (admin || warehouse) ? (
+          <InventoryView client={client} user={user} scope={scope} />
         ) : page === 'catalog' && admin ? (
           <CatalogView client={client} user={user} />
         ) : page === 'team' && admin ? (

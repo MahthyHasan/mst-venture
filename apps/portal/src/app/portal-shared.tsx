@@ -17,6 +17,7 @@ export const DEMO =
         { label: 'Group admin', email: 'admin@demo.test' },
         { label: 'Sri Lanka operations', email: 'lk.ops@demo.test' },
         { label: 'Qatar operations', email: 'qa.ops@demo.test' },
+        { label: 'Warehouse, Sri Lanka', email: 'lk.warehouse@demo.test' },
       ];
 
 export const COUNTRY_NAMES: Record<CountryCode, string> = {
