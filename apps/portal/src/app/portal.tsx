@@ -13,18 +13,28 @@ import {
   type SessionClient,
 } from '@mst/ui';
 import { useState } from 'react';
+import { ActivityView } from './activity-view';
+import { MessagesView } from './messages-view';
 import { Overview } from './overview';
 import { OrdersView } from './orders-view';
+import { ProductsView } from './products-view';
 import { API_URL, COUNTRY_NAMES, DEMO, type Scope } from './portal-shared';
 import { StockView } from './stock-view';
 
-type Page = 'overview' | 'orders' | 'stock';
+type Page =
+  'overview' | 'orders' | 'products' | 'stock' | 'activity' | 'messages';
 
 const PAGES: { id: Page; label: string; icon: typeof Icon.home }[] = [
   { id: 'overview', label: 'Overview', icon: Icon.home },
   { id: 'orders', label: 'Orders', icon: Icon.list },
+  { id: 'products', label: 'Products', icon: Icon.box },
   { id: 'stock', label: 'Prices and stock', icon: Icon.tag },
+  { id: 'activity', label: 'Activity', icon: Icon.clock },
+  { id: 'messages', label: 'Messages', icon: Icon.mail },
 ];
+
+/** Only the group admin reads contact messages. */
+const GROUP_ONLY: Page[] = ['messages'];
 
 export function Portal() {
   const isBrowser = useIsBrowser();
@@ -82,9 +92,12 @@ function Workspace({ client, user }: { client: SessionClient; user: User }) {
     ? ['LK', 'QA']
     : [...new Set(staffRoles.flatMap((r) => r.countryCode ?? []))];
 
+  const groupAdmin = user.roles.some((r) => r.role === 'super_admin');
+  const pages = PAGES.filter((p) => groupAdmin || !GROUP_ONLY.includes(p.id));
+
   const nav = (
     <nav aria-label="Sections" className="flex gap-1 lg:flex-col">
-      {PAGES.map((item) => (
+      {pages.map((item) => (
         <button
           key={item.id}
           type="button"
@@ -177,8 +190,20 @@ function Workspace({ client, user }: { client: SessionClient; user: User }) {
           />
         ) : page === 'orders' ? (
           <OrdersView client={client} userId={user.id} scope={scope} />
-        ) : (
+        ) : page === 'products' ? (
+          <ProductsView
+            client={client}
+            userId={user.id}
+            scope={scope}
+            countries={countries}
+            isSuperAdmin={user.roles.some((r) => r.role === 'super_admin')}
+          />
+        ) : page === 'stock' ? (
           <StockView client={client} userId={user.id} scope={scope} />
+        ) : page === 'messages' && groupAdmin ? (
+          <MessagesView client={client} userId={user.id} />
+        ) : (
+          <ActivityView client={client} userId={user.id} scope={scope} />
         )}
       </main>
     </div>
