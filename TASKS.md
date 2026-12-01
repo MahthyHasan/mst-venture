@@ -17,8 +17,8 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
 |---|---|---|
 | Interface (P0-11, P4, P1-10) | Storefront in the client template style with all its customer pages (home, shop with filters, product, cart, checkout, order tracking, account with saved addresses, wishlist, compare, sign-in and password reset, about, contact, FAQ, blog, policies), staff portal with dashboard, mobile driver app | Arabic storefront, legal text review, the template's own photography (needs its licence) |
 | Roles and country scope (P1-04 to P1-09) | Fixed roles, country limits on every staff action, team invitations and suspension, two-step sign-in, markets, branches and warehouses, tested | Branch and warehouse scope for stock (with P3-01) |
-| Delivery areas (P2-03, P2-04) | Named areas with a fee | Map zones, slots, capacity |
-| Catalog (P2-05 to P2-09) | Products added in the portal with photos, per-market price and availability, stock | Category management, resized images, tax rules, import, translations |
+| Delivery areas (P2-03, P2-04) | Named areas with a fee, delivery zones drawn as outlines with their own fee, free-delivery rule and slots with capacity | Choosing a slot at checkout (P5-02), a map to draw zones on |
+| Catalog (P2-05 to P2-13) | Products with categories, brands, variants, descriptions, Arabic texts, tax, price history, CSV import and search, per-market price and availability, stock | Resized images (P2-07), a maps provider (P2-02) |
 | Inventory (P3-01, P3-03) | Reserve, cancel, deliver, append-only history, no overselling | Batches and expiry, adjustments with approval, purchasing |
 | Storefront and checkout (P4, P5) | Destination, cart per market, server pricing, cash and test-card orders | Real payments, webhooks, refunds, coupons, notifications |
 | Fulfilment and delivery (P6, P7) | Status steps, driver assignment, code and cash proof | Pick lists, substitutions, offline, location, photos |
@@ -29,7 +29,7 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
 |---|---|---|---|---|---|
 | P0 | Foundation | 14 | 15 | 1-3 | In progress (9 of 14) |
 | P1 | Identity, access and markets | 11 | 20 | 4-7 | Done (11 of 11; auth changes await line-by-line review) |
-| P2 | Addresses, zones and catalog | 13 | 25 | 8-12 | Not started |
+| P2 | Addresses, zones and catalog | 13 | 25 | 8-12 | In progress (11 of 13; open: P2-02 maps provider, P2-07 resized images) |
 | P3 | Inventory and procurement | 12 | 20 | 13-16 | In progress (1 of 12) |
 | P4 | Storefront and cart | 11 | 25 | 17-21 | Not started |
 | P5 | Checkout, orders and payments | 17 | 35 | 22-28 | Not started |
@@ -175,47 +175,58 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
 
 **Goal:** the destination decides what is sold. **Exit:** an LK or QA address returns only that market's products, prices and slots.
 
-- [ ] **P2-01 · Addresses and recipients** (2 d)
+- [x] **P2-01 · Addresses and recipients** (2 d)
   Country-specific address fields, recipient name, phone and instructions, multiple addresses per account.
   *Done when:* both formats validate.
+  *Status:* done: Sri Lanka (optional 5-digit postal code) and Qatar (national address: zone 1 to 90, building, optional street and unit) are checked by the contract, with the same rules in the web form; every address also needs a location inside its country. Up to 10 addresses per account.
 - [ ] **P2-02 · Maps and location picker** (2 d)
   Choose a maps provider; address search and map pin behind an adapter.
   *Done when:* saved addresses have coordinates.
-- [ ] **P2-03 · Delivery zones and serviceability** (3 d)
+  *Status:* the adapter (`Geocoder`) and the rule that every saved address has coordinates inside its country are done and tested, with a built-in list of towns and districts so it works offline. Open: choosing a maps provider and its key (see `docs/CREDENTIALS.md`) for street-level search, and a map with a draggable pin; for now a shopper picks a place and can open it on a public map.
+- [x] **P2-03 · Delivery zones and serviceability** (3 d)
   Draw zone polygons, link them to fulfilment locations, match points using a geospatial index.
   *Done when:* inside, outside and boundary points are tested.
-- [ ] **P2-04 · Fees and delivery slots** (2 d)
+  *Status:* done: zones are outlines drawn by a country admin, linked to a warehouse of the same country, found with MongoDB's geospatial index. Tested: inside, outside, a corner and a point on an edge (inside), the other country, a switched-off zone, and an outline that crosses itself (refused). Edges east to west follow the earth's curve, so draw zones with a few extra points.
+- [x] **P2-04 · Fees and delivery slots** (2 d)
   Fee rules per zone, slot schedules, capacity and cut-off times in market time zones.
   *Done when:* past and full slots are hidden.
-- [ ] **P2-05 · Categories and brands** (1 d)
+  *Status:* done: each zone has a fee rule (base fee, and free delivery over an amount) and slot schedules with capacity and a cut-off, in the market's own time zone. Past and full slots are hidden; booking and releasing a place is atomic (12 simultaneous requests for 3 places give 3). Choosing a slot at checkout belongs to P5-02.
+- [x] **P2-05 · Categories and brands** (1 d)
   Category tree and brands with portal management.
   *Done when:* they can be created, edited and deactivated.
-- [ ] **P2-06 · Products and variants** (3 d)
+  *Status:* done: categories (two levels, English and Arabic names, order, switch off; renaming follows the products) and brands, managed by the group admin in the portal Catalog page; shoppers see the active categories with products in their country.
+- [x] **P2-06 · Products and variants** (3 d)
   Shared product records, purchasable variants with unique SKU, units, perishable and variable-weight flags.
   *Done when:* duplicate SKUs are refused.
+  *Status:* done: products carry brand, description (both languages), tax category, perishable and sold-by-weight flags; the SKU is unique. A variant is a product of its own with a variant group and label; the product page shows the options of a group. Stock, price and tax stay per variant.
 - [ ] **P2-07 · Image uploads** (2 d)
   Secure upload to storage with type, size and content checks, plus resized versions.
   *Done when:* invalid files are rejected.
-  *Status:* upload, byte-level checks, storage and serving done. Open: resized versions.
-- [ ] **P2-08 · Market availability and prices** (2 d)
+  *Status:* upload, byte-level checks, storage and serving done. Open: resized versions. This needs an image library (`sharp`) added to the API, which was not approved in this session; once it is, the thumbnail and medium sizes are a small change in the upload route and the media route.
+- [x] **P2-08 · Market availability and prices** (2 d)
   Per-market availability and prices in integer minor units, with price history.
   *Done when:* a new product is not sellable until enabled for a market.
-- [ ] **P2-09 · Tax rules** (2 d)
+  *Status:* done: price and availability per country in minor units, with an append-only price history (opening price and every change, who and why), shown in the portal. A new product is not sellable in any country until it is offered there.
+- [x] **P2-09 · Tax rules** (2 d)
   Tax categories and inclusive or exclusive rates per market, with one shared rounding rule.
   *Done when:* calculation tests pass for both markets.
-  *Status:* the calculation and the shared rounding rule (half up, integers only) are done in `packages/domain/src/pricing`, with table-driven tests for LKR and QAR. Open: tax categories and rates stored per market, set in the portal, and shown on orders.
-- [ ] **P2-10 · Translations** (1 d)
+  *Status:* done: tax categories and a rate per country, included in the price or added on top, one rounding rule; tests cover Sri Lanka and Qatar. Quotes and orders show the tax, and an order keeps the tax it was sold with. No rates are set until the group admin enters them in the portal; finance should confirm the figures.
+- [x] **P2-10 · Translations** (1 d)
   English and Arabic content for products and categories with a fallback rule.
   *Done when:* missing translations are listed in the portal.
-- [ ] **P2-11 · Bulk product import** (2 d)
+  *Status:* done: Arabic names and descriptions for products, and names for categories and brands; `pickText` shows English when the Arabic text is missing; the portal lists what is missing. The Arabic storefront itself is P4-01.
+- [x] **P2-11 · Bulk product import** (2 d)
   Spreadsheet import with preview, row-level errors and safe re-runs.
   *Done when:* a sample file for each market imports.
-- [ ] **P2-12 · Search** (2 d)
+  *Status:* done: CSV import (save a spreadsheet as CSV) for the group admin: a preview with a line-by-line report, then the import; running the same file again changes nothing. Sample files for each country are in `docs/samples`, and both import cleanly in the tests.
+- [x] **P2-12 · Search** (2 d)
   Search, filters and sorting limited to the current market, in both languages.
   *Done when:* no other market's products appear.
-- [ ] **P2-13 · Shopping context** (1 d)
+  *Status:* done on the API: `GET /markets/{country}/search` searches names, descriptions, SKUs and brands in either language, with category, brand, price and stock filters, sorting and paging, only within that country. The shop page still filters in the browser, which also works in both languages; moving it to this endpoint belongs to P4-05.
+- [x] **P2-13 · Shopping context** (1 d)
   Server endpoint resolving destination to market, currency, fulfilment location and zone; re-validated on later requests.
   *Done when:* forged country values are ignored. *Needs:* P2-03, P2-08.
+  *Status:* done: `POST /context` turns a location (or a country and an area) into market, currency, time zone, zone and warehouse. The country comes from the location, a country that does not match is refused, and currency and time zone cannot be supplied. Quotes and orders check a given location again every time.
 - [ ] **Checkpoint:** compare actual time with estimates and update the plan.
 
 ## P3: Inventory and procurement (20 days)
@@ -285,7 +296,7 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
 - [ ] **P4-07 · Pricing engine** (3 d)
   One server calculation for price, discount, tax and delivery fee.
   *Done when:* table-driven tests pass for both currencies.
-  *Status:* the calculation (`calculateTotals`) is built, tested and used by every quote and order. Open: discounts from coupons (P4-09) and tax rules (P2-09) feed into it.
+  *Status:* the calculation (`calculateOrder`) is built, tested and used by every quote and order, with tax (P2-09) and delivery fees by zone (P2-04). Open: discounts from coupons (P4-09) feed into it.
 - [ ] **P4-08 · Cart per market** (3 d)
   Guest and account carts, merge at login, revalidation after address changes.
   *Done when:* items never cross markets. *Needs:* P4-07.

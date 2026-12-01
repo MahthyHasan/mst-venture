@@ -50,6 +50,15 @@ Each sign-in page has buttons for these. Password for all: `demo-password-123`.
 - **Two-step sign-in:** *Security* shows the state. To see the enforced version, start the system with `ADMIN_MFA_REQUIRED=true pnpm dev`: admins are asked to set it up with an authenticator app on first sign-in, then to enter a code each time.
 - **Website:** *My account > My account* shows whether the email and phone are verified, with a *Verify* button (the code appears on screen in this demonstration).
 
+## Catalog, delivery zones and addresses
+
+- **Categories, brands and tax (portal, group admin):** *Catalog* manages categories and brands (English and Arabic names) and the tax of each category per country. Until a rate is set, nothing is taxed. Set 5% added on top for Qatar and add Fresh milk to a cart on the website to see a *Tax* line.
+- **Import:** *Catalog > Import*. Choose `docs/samples/products-qatar.csv` or `docs/samples/products-sri-lanka.csv`, press *Preview*, then *Import*. Importing the same file again changes nothing.
+- **Product details:** *Products > Edit details* sets brand, description, Arabic description, variants and flags; *Prices* beside each country shows the price history.
+- **Translations:** *Catalog > Translations* lists texts that have no Arabic version yet.
+- **Zones:** *Setup > Delivery zones* shows the zones (a box around Colombo and around Doha). Edit the fee or the slots, or add a zone by typing the corners of its outline.
+- **Addresses on the website:** *My account > Addresses > Add an address*. Sri Lanka takes a postal code; Qatar takes zone, street, building and unit. Search for a town (try *Lusail* or *Kandy*) to set the location. At checkout the same search sets the location; inside a zone the zone's delivery fee applies.
+
 ## What is real and what is a stand-in
 
 | Area | In this demonstration |
