@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button } from './button.js';
 import { Alert } from './feedback.js';
 import { useAction } from './hooks.js';
@@ -20,13 +20,19 @@ export function SignIn({
   client,
   canRegister = false,
   demoAccounts = [],
+  startCreating = false,
+  footer,
 }: {
   client: SessionClient;
   canRegister?: boolean;
   /** Shortcuts for local demonstrations. Leave empty in production. */
   demoAccounts?: DemoAccount[];
+  /** Opens on the registration form. */
+  startCreating?: boolean;
+  /** Extra links under the form, such as a password reset link. */
+  footer?: ReactNode;
 }) {
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(startCreating);
   const [form, setForm] = useState({ name: '', identifier: '', password: '' });
   const { busy, error, run } = useAction();
   const field = (name: keyof typeof form) => ({
@@ -84,6 +90,7 @@ export function SignIn({
             {creating ? 'I already have an account' : 'Create an account'}
           </Button>
         ) : null}
+        {footer}
         {demoAccounts.length > 0 ? (
           <div className="flex flex-col gap-2 border-t border-border pt-3">
             <p className="text-sm text-muted">Demo accounts</p>

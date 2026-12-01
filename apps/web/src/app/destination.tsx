@@ -20,14 +20,17 @@ import type { Destination } from './shop-types';
 export function DestinationPicker({
   client,
   destination,
+  initialCountry,
   onChange,
 }: {
   client: SessionClient;
   destination: Destination | undefined;
+  /** A country to show areas for at once, such as one picked on a banner. */
+  initialCountry?: CountryCode;
   onChange: (next: Destination) => void;
 }) {
   const [country, setCountry] = useState<CountryCode | undefined>(
-    destination?.country,
+    initialCountry ?? destination?.country,
   );
   const markets = useLoad('markets', () => client.api.markets());
   const areas = useLoad(`areas-${country}`, async () =>

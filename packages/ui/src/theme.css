@@ -2,6 +2,8 @@
  * Design tokens shared by the web apps. Import after Tailwind:
  *   @import 'tailwindcss';
  *   @import '@mst/ui/theme.css';
+ *
+ * Deep teal with lime accents.
  */
 
 /* Lets Tailwind find the classes used by the shared components. */
@@ -11,22 +13,24 @@
   /* Light only for now. Dark values are ready for a later theme switch. */
   color-scheme: light;
 
-  --mst-background: light-dark(#f5f6f2, #0d120f);
-  --mst-surface: light-dark(#ffffff, #161d19);
-  --mst-surface-muted: light-dark(#eef1ec, #1d2621);
-  --mst-text: light-dark(#14201a, #e8efe9);
-  --mst-muted: light-dark(#59685f, #a3b3a8);
-  --mst-border: light-dark(#dde3da, #2c3830);
-  --mst-primary: light-dark(#0e6b3e, #4ade80);
-  --mst-primary-hover: light-dark(#0a5530, #86efac);
-  --mst-primary-soft: light-dark(#e3f2ea, #123d23);
-  --mst-on-primary: light-dark(#ffffff, #052e16);
-  --mst-success: light-dark(#0e6b3e, #86efac);
-  --mst-success-soft: light-dark(#dcf3e5, #123d23);
-  --mst-warning: light-dark(#8a4b05, #fde047);
-  --mst-warning-soft: light-dark(#fdf1d6, #3f2f08);
-  --mst-danger: light-dark(#b42318, #fca5a5);
-  --mst-danger-soft: light-dark(#fde4e1, #450a0a);
+  --mst-background: light-dark(#f6f8f8, #0d1415);
+  --mst-surface: light-dark(#ffffff, #151d1f);
+  --mst-surface-muted: light-dark(#f6f7fc, #1d2729);
+  --mst-text: light-dark(#212529, #e8efef);
+  --mst-muted: light-dark(#5c6772, #a3b3b6);
+  --mst-border: light-dark(#dfe3e8, #2c383a);
+  --mst-primary: light-dark(#04535c, #57cec7);
+  --mst-primary-hover: light-dark(#02414f, #8ee3dd);
+  --mst-primary-soft: light-dark(#e4f3f1, #123b3f);
+  --mst-on-primary: light-dark(#ffffff, #02282d);
+  --mst-accent: light-dark(#aaf27f, #aaf27f);
+  --mst-accent-hover: light-dark(#98e468, #98e468);
+  --mst-success: light-dark(#1d7f12, #86efac);
+  --mst-success-soft: light-dark(#e3f6df, #123d23);
+  --mst-warning: light-dark(#8a5a00, #fde047);
+  --mst-warning-soft: light-dark(#fff4d1, #3f2f08);
+  --mst-danger: light-dark(#cb0233, #fca5a5);
+  --mst-danger-soft: light-dark(#fde8ec, #450a0a);
 }
 
 @theme inline {
@@ -40,6 +44,8 @@
   --color-primary-hover: var(--mst-primary-hover);
   --color-primary-soft: var(--mst-primary-soft);
   --color-on-primary: var(--mst-on-primary);
+  --color-accent: var(--mst-accent);
+  --color-accent-hover: var(--mst-accent-hover);
   --color-success: var(--mst-success);
   --color-success-soft: var(--mst-success-soft);
   --color-warning: var(--mst-warning);
@@ -72,6 +78,6 @@
   }
 
   dialog::backdrop {
-    background: rgb(15 23 18 / 0.45);
+    background: rgb(2 30 36 / 0.5);
   }
 }

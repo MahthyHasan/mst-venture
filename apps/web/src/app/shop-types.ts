@@ -17,6 +17,10 @@ export type SetCart = (next: Cart | ((current: Cart) => Cart)) => void;
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 
+/** The full address of a photo, which the API reports as a path. */
+export const imageUrl = (path?: string) =>
+  path ? `${API_URL}${path}` : undefined;
+
 export const DEMO_BUYER =
   process.env.NODE_ENV === 'production'
     ? []

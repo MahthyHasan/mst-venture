@@ -12,8 +12,13 @@ import {
   useLoad,
   type SessionClient,
 } from '@mst/ui';
-import { Quantity } from './catalog';
-import type { Cart, Destination, SetCart } from './shop-types';
+import { Quantity } from './quantity';
+import {
+  imageUrl,
+  type Cart,
+  type Destination,
+  type SetCart,
+} from './shop-types';
 
 /** The server prices the cart; this screen only shows its answer. */
 export function useQuote(
@@ -65,6 +70,7 @@ export function CartDrawer({
   setCart,
   products,
   checkout,
+  viewCart,
 }: {
   open: boolean;
   onClose: () => void;
@@ -74,6 +80,7 @@ export function CartDrawer({
   setCart: SetCart;
   products: Product[];
   checkout: () => void;
+  viewCart: () => void;
 }) {
   return (
     <Drawer open={open} onClose={onClose} title="Your cart">
@@ -87,6 +94,10 @@ export function CartDrawer({
           checkout={() => {
             onClose();
             checkout();
+          }}
+          viewCart={() => {
+            onClose();
+            viewCart();
           }}
         />
       ) : (
@@ -103,6 +114,7 @@ function CartContents({
   setCart,
   products,
   checkout,
+  viewCart,
 }: {
   client: SessionClient;
   destination: Destination;
@@ -110,6 +122,7 @@ function CartContents({
   setCart: SetCart;
   products: Product[];
   checkout: () => void;
+  viewCart: () => void;
 }) {
   const { items, data, error } = useQuote(client, destination, cart);
 
@@ -141,6 +154,7 @@ function CartContents({
                   <ProductImage
                     category={product?.category ?? ''}
                     name={line.name}
+                    src={imageUrl(product?.imagePath)}
                     size="md"
                   />
                   <div className="flex flex-1 flex-col gap-2">
@@ -177,6 +191,9 @@ function CartContents({
             <Totals quote={data} />
             <Button size="lg" onClick={checkout}>
               Go to checkout
+            </Button>
+            <Button variant="secondary" onClick={viewCart}>
+              View cart
             </Button>
           </div>
         </>

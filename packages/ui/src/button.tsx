@@ -2,8 +2,10 @@ import type { ComponentProps } from 'react';
 import { cx } from './cx.js';
 
 const variants = {
-  primary:
-    'bg-primary text-on-primary shadow-sm hover:bg-primary-hover active:scale-[0.98]',
+  // Teal with lime text: the main action.
+  primary: 'bg-primary text-accent hover:bg-primary-hover',
+  // Lime with teal text: for calls to action on dark or coloured backgrounds.
+  accent: 'bg-accent text-primary hover:bg-accent-hover',
   secondary:
     'border border-border bg-surface text-text hover:border-primary hover:text-primary',
   ghost: 'text-text hover:bg-surface-muted',
@@ -33,7 +35,7 @@ export function Button({
     <button
       type={type}
       className={cx(
-        'inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition',
+        'inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
         'disabled:cursor-not-allowed disabled:opacity-50',
         sizes[size],

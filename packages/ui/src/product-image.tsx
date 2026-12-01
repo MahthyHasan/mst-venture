@@ -45,12 +45,42 @@ const tones: Record<string, string> = {
   Household: 'from-violet-100 to-fuchsia-50 text-violet-700',
 };
 
+/** The line drawing for a category, for use as artwork. */
+export function CategoryGlyph({
+  category,
+  className,
+}: {
+  category: string;
+  className?: string;
+}) {
+  return (
+    <svg
+      viewBox="0 0 64 64"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {glyphs[category] ?? (
+        <>
+          <path d="M10 22 32 11l22 11v21L32 54 10 43z" />
+          <path d="m10 22 22 11 22-11M32 33v21" />
+        </>
+      )}
+    </svg>
+  );
+}
+
 /**
  * A product picture. Uses the photo when there is one; otherwise a tidy
  * illustrated tile in the category's colour.
  */
 const sizes = {
   fill: 'aspect-square w-full',
+  lg: 'size-24 shrink-0',
   md: 'size-16 shrink-0',
   sm: 'size-12 shrink-0',
 } as const;
