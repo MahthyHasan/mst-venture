@@ -13,6 +13,8 @@ import {
   Button,
   Card,
   EmptyState,
+  moneyInput,
+  parseMoney,
   Spinner,
   TextField,
   useAction,
@@ -22,6 +24,122 @@ import {
 import { useState } from 'react';
 import { COUNTRY_NAMES, type Scope } from './portal-shared';
 import { ZonesSection } from './zones-section';
+
+/** How buyers may pay in one market. Group admin only. */
+function MarketPayment({
+  client,
+  market,
+  reload,
+}: {
+  client: SessionClient;
+  market: SetupMarket;
+  reload: () => void;
+}) {
+  const payment = market.payment;
+  const [open, setOpen] = useState(false);
+  const [limit, setLimit] = useState(
+    payment.codMaxTotal ? moneyInput(payment.codMaxTotal) : '',
+  );
+  const [details, setDetails] = useState(payment.bankDetails ?? '');
+  const { busy, error, run } = useAction();
+  const save = (
+    change: Parameters<SessionClient['api']['updateMarket']>[1]['payment'],
+  ) =>
+    run(async () => {
+      await client.call((api) =>
+        api.updateMarket(market.countryCode, { payment: change }),
+      );
+      reload();
+    });
+  return (
+    <div className="w-full">
+      <button
+        type="button"
+        className="text-sm text-primary underline"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        Payment settings
+      </button>
+      {open ? (
+        <div className="mt-2 flex flex-col gap-3 rounded-xl bg-surface-muted p-3">
+          <label className="flex items-center gap-3 text-sm">
+            <input
+              type="checkbox"
+              className="size-5 accent-primary"
+              checked={payment.codEnabled}
+              disabled={busy}
+              onChange={(e) => void save({ codEnabled: e.target.checked })}
+            />
+            Cash on delivery
+          </label>
+          <form
+            className="flex flex-wrap items-end gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const minor = limit ? parseMoney(limit) : null;
+              if (limit && !minor) return;
+              void save({ codMaxTotal: minor });
+            }}
+          >
+            <div className="w-48">
+              <TextField
+                label="Largest cash order (empty: no limit)"
+                inputMode="decimal"
+                value={limit}
+                onChange={(e) => setLimit(e.target.value)}
+              />
+            </div>
+            <Button type="submit" size="sm" variant="secondary" disabled={busy}>
+              Save the limit
+            </Button>
+          </form>
+          <label className="flex items-center gap-3 text-sm">
+            <input
+              type="checkbox"
+              className="size-5 accent-primary"
+              checked={payment.bankTransferEnabled}
+              disabled={busy || !payment.bankDetails}
+              onChange={(e) =>
+                void save({ bankTransferEnabled: e.target.checked })
+              }
+            />
+            Bank transfer (needs account details below)
+          </label>
+          <form
+            className="flex flex-col gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void save({ bankDetails: details.trim() || null });
+            }}
+          >
+            <TextField
+              label="Bank details shown to buyers"
+              hint="Bank, account name and number. Shown to buyers who choose a transfer."
+              value={details}
+              onChange={(e) => setDetails(e.target.value)}
+            />
+            <div>
+              <Button
+                type="submit"
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+              >
+                Save the details
+              </Button>
+            </div>
+          </form>
+          <p className="text-xs text-muted">
+            Card payment needs a payment provider, which is set up by the
+            developer, not here.
+          </p>
+          {error ? <Alert tone="error" title={error} /> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 function Markets({
   client,
@@ -87,6 +205,9 @@ function Markets({
                 </Button>
               ) : null}
             </div>
+            {editable ? (
+              <MarketPayment client={client} market={market} reload={reload} />
+            ) : null}
           </li>
         ))}
       </ul>

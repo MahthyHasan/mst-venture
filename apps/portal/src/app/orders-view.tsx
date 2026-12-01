@@ -10,12 +10,14 @@ import {
   formatTime,
   OrderProgress,
   Spinner,
+  payment as paymentText,
   StatusBadge,
   useAction,
   useLoad,
   type SessionClient,
 } from '@mst/ui';
 import { useState } from 'react';
+import { RefundAsk } from './payments-view';
 import {
   COUNTRY_NAMES,
   OrderActions,
@@ -24,6 +26,7 @@ import {
 } from './portal-shared';
 
 const FILTERS = [
+  { id: 'unpaid', label: 'Waiting for payment', statuses: ['pending_payment'] },
   {
     id: 'todo',
     label: 'Warehouse',
@@ -176,6 +179,8 @@ export function OrdersView({
             drivers={drivers.data?.drivers ?? []}
             busy={action.busy}
             act={act}
+            client={client}
+            reload={orders.reload}
           />
         ) : null}
       </Drawer>
@@ -188,11 +193,15 @@ function OrderDetail({
   drivers,
   busy,
   act,
+  client,
+  reload,
 }: {
   order: Order;
   drivers: Parameters<typeof OrderActions>[0]['drivers'];
   busy: boolean;
   act: Act;
+  client: SessionClient;
+  reload: () => void;
 }) {
   const money = (amount: number) => formatMoney(amount, order.currency);
   return (
@@ -237,12 +246,23 @@ function OrderDetail({
           </li>
         </ul>
         <p className="mt-2 text-sm text-muted">
-          {order.paymentMethod === 'test_card'
-            ? 'Test card'
-            : 'Cash on delivery'}{' '}
-          · {order.paymentStatus}
+          {paymentText(order)}
           {order.driver ? ` · Driver ${order.driver.name}` : ''}
         </p>
+        {order.slot ? (
+          <p className="text-sm text-muted">
+            Delivery time: {order.slot.date}, {order.slot.label} (
+            <bdi dir="ltr">
+              {order.slot.start}–{order.slot.end}
+            </bdi>
+            )
+          </p>
+        ) : null}
+        {order.paymentStatus === 'paid' && order.refundStatus !== 'full' ? (
+          <div className="mt-2">
+            <RefundAsk client={client} order={order} done={reload} />
+          </div>
+        ) : null}
       </section>
 
       <section>
