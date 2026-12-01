@@ -14,7 +14,11 @@ import {
 } from '@mst/ui';
 import { useState } from 'react';
 import { ActivityView } from './activity-view';
+import { InviteAccept } from './invite-accept';
 import { MessagesView } from './messages-view';
+import { MfaRequired, SecurityView } from './security-view';
+import { SetupView } from './setup-view';
+import { TeamView } from './team-view';
 import { Overview } from './overview';
 import { OrdersView } from './orders-view';
 import { ProductsView } from './products-view';
@@ -22,7 +26,15 @@ import { API_URL, COUNTRY_NAMES, DEMO, type Scope } from './portal-shared';
 import { StockView } from './stock-view';
 
 type Page =
-  'overview' | 'orders' | 'products' | 'stock' | 'activity' | 'messages';
+  | 'overview'
+  | 'orders'
+  | 'products'
+  | 'stock'
+  | 'activity'
+  | 'team'
+  | 'setup'
+  | 'messages'
+  | 'security';
 
 const PAGES: { id: Page; label: string; icon: typeof Icon.home }[] = [
   { id: 'overview', label: 'Overview', icon: Icon.home },
@@ -30,11 +42,16 @@ const PAGES: { id: Page; label: string; icon: typeof Icon.home }[] = [
   { id: 'products', label: 'Products', icon: Icon.box },
   { id: 'stock', label: 'Prices and stock', icon: Icon.tag },
   { id: 'activity', label: 'Activity', icon: Icon.clock },
+  { id: 'team', label: 'Team', icon: Icon.user },
+  { id: 'setup', label: 'Setup', icon: Icon.grid },
   { id: 'messages', label: 'Messages', icon: Icon.mail },
+  { id: 'security', label: 'Security', icon: Icon.lock },
 ];
 
 /** Only the group admin reads contact messages. */
 const GROUP_ONLY: Page[] = ['messages'];
+/** Group and country admins manage the team and the setup. */
+const ADMIN_ONLY: Page[] = ['team', 'setup'];
 
 export function Portal() {
   const isBrowser = useIsBrowser();
@@ -47,9 +64,32 @@ export function Portal() {
       </div>
     );
   }
-  if (!user) return <SignInScreen client={client} />;
+  if (!user) return <SignedOut client={client} />;
+  // Admins whose role needs two-step sign-in must set it up before anything else.
+  if (user.mfaSetupRequired) return <MfaRequired client={client} user={user} />;
   // Keyed by user, so the next person starts with a fresh page and filter.
   return <Workspace key={user.id} client={client} user={user} />;
+}
+
+/** The sign-in screen, or the invitation page when a link was opened. */
+function SignedOut({ client }: { client: SessionClient }) {
+  const [token, setToken] = useState(() =>
+    new URLSearchParams(window.location.search).get('invite'),
+  );
+  if (token) {
+    return (
+      <InviteAccept
+        client={client}
+        token={token}
+        done={() => {
+          // Takes the one-time link out of the address bar.
+          window.history.replaceState(null, '', window.location.pathname);
+          setToken(null);
+        }}
+      />
+    );
+  }
+  return <SignInScreen client={client} />;
 }
 
 function SignInScreen({ client }: { client: SessionClient }) {
@@ -93,7 +133,14 @@ function Workspace({ client, user }: { client: SessionClient; user: User }) {
     : [...new Set(staffRoles.flatMap((r) => r.countryCode ?? []))];
 
   const groupAdmin = user.roles.some((r) => r.role === 'super_admin');
-  const pages = PAGES.filter((p) => groupAdmin || !GROUP_ONLY.includes(p.id));
+  const admin = user.roles.some(
+    (r) => r.role === 'super_admin' || r.role === 'country_admin',
+  );
+  const pages = PAGES.filter(
+    (p) =>
+      (groupAdmin || !GROUP_ONLY.includes(p.id)) &&
+      (admin || !ADMIN_ONLY.includes(p.id)),
+  );
 
   const nav = (
     <nav aria-label="Sections" className="flex gap-1 lg:flex-col">
@@ -200,8 +247,19 @@ function Workspace({ client, user }: { client: SessionClient; user: User }) {
           />
         ) : page === 'stock' ? (
           <StockView client={client} userId={user.id} scope={scope} />
+        ) : page === 'team' && admin ? (
+          <TeamView client={client} user={user} countries={countries} />
+        ) : page === 'setup' && admin ? (
+          <SetupView
+            client={client}
+            user={user}
+            scope={scope}
+            countries={countries}
+          />
         ) : page === 'messages' && groupAdmin ? (
           <MessagesView client={client} userId={user.id} />
+        ) : page === 'security' ? (
+          <SecurityView client={client} user={user} />
         ) : (
           <ActivityView client={client} userId={user.id} scope={scope} />
         )}

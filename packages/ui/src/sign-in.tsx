@@ -1,5 +1,6 @@
 'use client';
 
+import { ApiRequestError } from '@mst/contracts';
 import { useState, type ReactNode } from 'react';
 import { Button } from './button.js';
 import { Alert } from './feedback.js';
@@ -33,7 +34,14 @@ export function SignIn({
   footer?: ReactNode;
 }) {
   const [creating, setCreating] = useState(startCreating);
-  const [form, setForm] = useState({ name: '', identifier: '', password: '' });
+  const [form, setForm] = useState({
+    name: '',
+    identifier: '',
+    password: '',
+    mfaCode: '',
+  });
+  // Set when the account uses two-step sign-in.
+  const [needsCode, setNeedsCode] = useState(false);
   const { busy, error, run } = useAction();
   const field = (name: keyof typeof form) => ({
     value: form[name],
@@ -47,18 +55,31 @@ export function SignIn({
         className="flex flex-col gap-3"
         onSubmit={(event) => {
           event.preventDefault();
-          const { name, identifier, password } = form;
-          void run(() =>
-            creating
-              ? client.register({
-                  name,
-                  password,
-                  ...(identifier.includes('@')
-                    ? { email: identifier }
-                    : { phone: identifier }),
-                })
-              : client.signIn(identifier, password),
-          );
+          const { name, identifier, password, mfaCode } = form;
+          void run(async () => {
+            if (creating) {
+              return client.register({
+                name,
+                password,
+                ...(identifier.includes('@')
+                  ? { email: identifier }
+                  : { phone: identifier }),
+              });
+            }
+            try {
+              await client.signIn(identifier, password, mfaCode || undefined);
+            } catch (error) {
+              // The password was right; the account also needs a code.
+              if (
+                error instanceof ApiRequestError &&
+                error.code === 'MFA_REQUIRED'
+              ) {
+                setNeedsCode(true);
+                return;
+              }
+              throw error;
+            }
+          });
         }}
       >
         <h2 className="text-lg font-semibold">
@@ -81,6 +102,17 @@ export function SignIn({
           required
           {...field('password')}
         />
+        {needsCode && !creating ? (
+          <TextField
+            label="Authentication code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            autoFocus
+            required
+            hint="From your authenticator app, or one of your recovery codes"
+            {...field('mfaCode')}
+          />
+        ) : null}
         {error ? <Alert tone="error" title={error} /> : null}
         <Button type="submit" disabled={busy}>
           {busy ? 'Please wait' : creating ? 'Create account' : 'Sign in'}
@@ -101,7 +133,26 @@ export function SignIn({
                   variant="secondary"
                   disabled={busy}
                   onClick={() =>
-                    void run(() => client.signIn(account.email, DEMO_PASSWORD))
+                    void run(async () => {
+                      try {
+                        await client.signIn(account.email, DEMO_PASSWORD);
+                      } catch (error) {
+                        // Fills the form, so only the code is left to type.
+                        if (
+                          error instanceof ApiRequestError &&
+                          error.code === 'MFA_REQUIRED'
+                        ) {
+                          setForm({
+                            ...form,
+                            identifier: account.email,
+                            password: DEMO_PASSWORD,
+                          });
+                          setNeedsCode(true);
+                          return;
+                        }
+                        throw error;
+                      }
+                    })
                   }
                 >
                   {account.label}

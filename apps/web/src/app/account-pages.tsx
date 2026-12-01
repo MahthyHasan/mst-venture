@@ -65,22 +65,128 @@ export function Dashboard() {
   );
 }
 
+/** One contact detail, with its verified state and a way to confirm it. */
+function VerifyRow({
+  label,
+  value,
+  channel,
+  verified,
+  reload,
+}: {
+  label: string;
+  value: string | undefined;
+  channel: 'email' | 'phone';
+  verified: boolean | undefined;
+  reload: () => void;
+}) {
+  const { client } = useStore();
+  const [code, setCode] = useState('');
+  const [asked, setAsked] = useState(false);
+  const [devCode, setDevCode] = useState<string>();
+  const { busy, error, run } = useAction();
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <dt className="text-sm text-muted">{label}</dt>
+          <dd className="font-medium">
+            <bdi dir="ltr">{value || 'Not set'}</bdi>
+          </dd>
+        </div>
+        {value ? (
+          verified ? (
+            <Badge tone="success">Verified</Badge>
+          ) : (
+            <div className="flex items-center gap-2">
+              <Badge tone="warning">Not verified</Badge>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    const result = await client.call((api) =>
+                      api.sendVerification({ channel }),
+                    );
+                    setDevCode(result.devCode);
+                    setAsked(true);
+                  })
+                }
+              >
+                {asked ? 'Send a new code' : 'Verify'}
+              </Button>
+            </div>
+          )
+        ) : null}
+      </div>
+      {asked && !verified ? (
+        <form
+          className="flex flex-wrap items-end gap-3 rounded-xl bg-surface-muted p-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void run(async () => {
+              await client.call((api) =>
+                api.confirmVerification({ channel, code }),
+              );
+              setAsked(false);
+              setCode('');
+              reload();
+            });
+          }}
+        >
+          <TextField
+            label="6-digit code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={6}
+            required
+            dir="ltr"
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+          />
+          <Button type="submit" disabled={busy || code.length !== 6}>
+            Confirm
+          </Button>
+          {devCode ? (
+            <p className="basis-full text-sm text-warning">
+              Development only: no message is sent. Your code is{' '}
+              <strong dir="ltr">{devCode}</strong>.
+            </p>
+          ) : null}
+        </form>
+      ) : null}
+      {error ? <Alert tone="error" title={error} /> : null}
+    </div>
+  );
+}
+
 export function Profile() {
-  const { user } = useStore();
-  const rows = [
-    ['Name', user?.name],
-    ['Email', user?.email],
-    ['Phone', user?.phone],
-  ] as const;
+  const { client, user } = useStore();
+  // The saved sign-in state can be older than the account, so ask the API.
+  const me = useLoad(`me-${user?.id}`, () => client.call((api) => api.me()));
+  const current = me.data ?? user;
   return (
     <div className="flex flex-col gap-4">
-      <dl className="grid gap-4 rounded-2xl border border-border p-5 sm:grid-cols-2">
-        {rows.map(([label, value]) => (
-          <div key={label}>
-            <dt className="text-sm text-muted">{label}</dt>
-            <dd className="font-medium">{value || 'Not set'}</dd>
-          </div>
-        ))}
+      <dl className="flex flex-col gap-4 rounded-2xl border border-border p-5">
+        <div>
+          <dt className="text-sm text-muted">Name</dt>
+          <dd className="font-medium">{current?.name}</dd>
+        </div>
+        <VerifyRow
+          label="Email"
+          value={current?.email}
+          channel="email"
+          verified={current?.emailVerified}
+          reload={me.reload}
+        />
+        <VerifyRow
+          label="Phone"
+          value={current?.phone}
+          channel="phone"
+          verified={current?.phoneVerified}
+          reload={me.reload}
+        />
       </dl>
       <p className="text-sm text-muted">
         To change your password,{' '}

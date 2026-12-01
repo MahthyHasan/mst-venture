@@ -91,8 +91,14 @@ export function createSessionClient(options: {
         return request(api);
       }
     },
-    async signIn(identifier: string, password: string) {
-      remember(await api.login({ identifier, password }));
+    async signIn(identifier: string, password: string, mfaCode?: string) {
+      remember(
+        await api.login({
+          identifier,
+          password,
+          ...(mfaCode ? { mfaCode } : {}),
+        }),
+      );
     },
     async register(input: Parameters<ApiClient['register']>[0]) {
       remember(await api.register(input));
