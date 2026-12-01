@@ -54,13 +54,14 @@ Use `pnpm`, not `node` or `npm`: the project pins its own Node version.
 ## Security rules
 
 - Every sensitive request checks, in order: authenticated, permission, country/branch/warehouse scope, record ownership, current state.
-- Operational records carry `organizationId` and `countryCode` (`tenantFields`). Queries must be scoped.
+- Operational records carry `organizationId` and `countryCode` (`tenantFields`). Queries must be scoped: staff-facing reads and writes on those collections go through `ScopedRepository` with a scope from `scopeFor(principal, permission)`, never a hand-built filter.
 - Deny by default. Hiding a button is not authorization.
 - Every API route requires sign-in unless it is marked `@Public()` and declared `access: 'public'` in `apiRoutes`.
 - Business rules refuse requests with `DomainError`.
 - Never log secrets, tokens, request headers or personal data. Never commit `.env`.
 - Sensitive public routes carry `@RateLimit`. Every staff action that changes data records an audit entry in the same transaction (`AuditService.record`).
 - Uploaded files are judged by their bytes, never by name or claimed type.
+- Group and country admins use two-step sign-in (`ADMIN_MFA_REQUIRED`, on in production). A new staff route is added to the tables in `apps/api/test/isolation.int-spec.ts`.
 
 ## Database rules
 

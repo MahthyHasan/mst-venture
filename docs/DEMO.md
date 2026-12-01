@@ -42,6 +42,14 @@ Each sign-in page has buttons for these. Password for all: `demo-password-123`.
 7. **Website.** *My account > Orders* now lists the order under *Delivered*, and the order page shows *paid* with the full history.
 8. **The rest of the website.** Saved addresses (*My account > Addresses*), *Forgot your password?* (a 6-digit code; in this demonstration it is shown on the page because no message is sent), the contact form (messages are kept for the group admin), About, FAQ, Blog and the policy pages. The policy and terms pages are **drafts for a lawyer to review**.
 
+## Team, setup and two-step sign-in (portal)
+
+- **Team:** as *Group admin* (or a country admin), open *Team*. Invite someone with a role and country. In this demonstration no email is sent: the link appears on screen. Open it in a private window, choose a password and sign in. Use *Change access* and *Suspend* on a member: a suspended person is signed out at once.
+- **Setup:** *Setup* lists the organization, markets, branches and warehouses. The group admin can rename the organization and close or open a market (a closed market shows no products). Country admins add branches and warehouses in their own country.
+- **Messages:** contact-form messages, for the group admin.
+- **Two-step sign-in:** *Security* shows the state. To see the enforced version, start the system with `ADMIN_MFA_REQUIRED=true pnpm dev`: admins are asked to set it up with an authenticator app on first sign-in, then to enter a code each time.
+- **Website:** *My account > My account* shows whether the email and phone are verified, with a *Verify* button (the code appears on screen in this demonstration).
+
 ## What is real and what is a stand-in
 
 | Area | In this demonstration |

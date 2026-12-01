@@ -27,6 +27,14 @@ Login limits count attempts per caller address. Behind a load balancer every req
 
 A blocked call answers `429` with a `Retry-After` header.
 
+## Staff sign-in, invitations and two-step sign-in
+
+- **Two-step sign-in** uses an authenticator app (TOTP). Secrets are stored encrypted with `MFA_ENCRYPTION_KEY` (at least 32 random characters). The default is refused in production. **Changing the key locks out everyone who has set up two-step sign-in**, so keep it with the other secrets and back it up.
+- **`ADMIN_MFA_REQUIRED`** decides whether group and country admins must set it up. It defaults to on in production and off elsewhere. When on, an admin who has not set it up can sign in but holds no roles until they do. Run `ADMIN_MFA_REQUIRED=true pnpm dev` to try it locally.
+- **Lost phone:** each person gets 8 single-use recovery codes when they turn it on. If those are lost too, a group admin can suspend and re-invite the person. There is no way to switch someone else's two-step sign-in off.
+- **Invitations** are one-time links valid for 7 days. Until an email provider is connected, production refuses to send invitations (and password reset and verification codes); local development shows the link or code on screen.
+- **Suspending** a person signs them out on every device at once and refuses sign-in until they are reactivated.
+
 ## Photos
 
 Staff upload JPEG, PNG or WebP files up to 3 MB. The file's own bytes decide whether it is accepted, never its name or the type the browser claims; SVG and everything else is refused. Each upload gets a new random name and is served with a one-year cache. Photos are not resized yet, so ask staff to upload web-sized images (about 1000 px wide).
