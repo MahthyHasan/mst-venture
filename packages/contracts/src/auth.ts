@@ -51,6 +51,12 @@ export const loginRequestSchema = z.strictObject({
   /** An email address or a phone number. */
   identifier: z.string().trim().min(1).max(254),
   password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+  /** From the authenticator app (or a recovery code), when two-step sign-in is on. */
+  mfaCode: z
+    .string()
+    .trim()
+    .regex(/^(\d{6}|[0-9a-f]{10})$/i, 'Enter the 6-digit code')
+    .optional(),
 });
 
 export const refreshRequestSchema = z.strictObject({
@@ -64,6 +70,11 @@ export const userSchema = z.object({
   phone: z.string().optional(),
   /** Empty for customers. */
   roles: z.array(roleAssignmentSchema),
+  emailVerified: z.boolean().optional(),
+  phoneVerified: z.boolean().optional(),
+  mfaEnabled: z.boolean().optional(),
+  /** True when this staff role must set up two-step sign-in before working. */
+  mfaSetupRequired: z.boolean().optional(),
 });
 
 export const tokenPairSchema = z.object({

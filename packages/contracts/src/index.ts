@@ -9,3 +9,4 @@ export * from './markets.js';
 export * from './openapi.js';
 export * from './roles.js';
 export * from './routes.js';
+export * from './staff.js';

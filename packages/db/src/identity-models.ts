@@ -36,6 +36,18 @@ export const userSchema = new Schema(
       required: true,
       default: 'active' as const,
     },
+    emailVerifiedAt: { type: Date },
+    phoneVerifiedAt: { type: Date },
+    /** Two-step sign-in with an authenticator app. */
+    mfaEnabled: { type: Boolean },
+    /** The secret, encrypted. Never loaded unless a query asks for it. */
+    mfaSecretEnc: { type: String, select: false },
+    /** A secret waiting for its first code. Replaced by every new setup. */
+    mfaPendingSecretEnc: { type: String, select: false },
+    /** Hashes of unused recovery codes. */
+    mfaRecoveryHashes: { type: [String], select: false },
+    /** The last time step accepted, so a code works only once. */
+    mfaLastStep: { type: Number, select: false },
   },
   baseSchemaOptions,
 );
@@ -58,6 +70,45 @@ export const sessionSchema = new Schema(
       type: String,
       enum: ['logout', 'reuse', 'account'] as const,
     },
+  },
+  baseSchemaOptions,
+);
+
+/** An offer of staff access, accepted with a one-time link. */
+export const invitationSchema = new Schema(
+  {
+    organizationId,
+    email: { type: String, required: true, immutable: true },
+    name: { type: String, required: true },
+    roles: { type: [roleAssignment], required: true },
+    invitedByUserId: {
+      type: Schema.Types.ObjectId,
+      required: true,
+      immutable: true,
+    },
+    tokenHash: { type: String, required: true, select: false },
+    expiresAt: { type: Date, required: true },
+    acceptedAt: { type: Date },
+    revokedAt: { type: Date },
+  },
+  baseSchemaOptions,
+);
+
+/** A code sent to confirm an email address or phone number. */
+export const verificationCodeSchema = new Schema(
+  {
+    userId: { type: Schema.Types.ObjectId, required: true, immutable: true },
+    channel: {
+      type: String,
+      enum: ['email', 'phone'] as const,
+      required: true,
+    },
+    /** The address the code was sent to, so a later change cannot reuse it. */
+    target: { type: String, required: true, immutable: true },
+    codeHash: { type: String, required: true, select: false },
+    expiresAt: { type: Date, required: true },
+    attempts: { type: Number, required: true, default: 0, min: 0 },
+    usedAt: { type: Date },
   },
   baseSchemaOptions,
 );

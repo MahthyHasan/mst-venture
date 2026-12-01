@@ -41,6 +41,37 @@ describe('parseEnv', () => {
     ).toThrow(/JWT_SECRET: the development example/);
   });
 
+  it('refuses the development two-step key in production', () => {
+    const production = {
+      ...valid,
+      NODE_ENV: 'production',
+      JWT_SECRET: 'x'.repeat(40),
+    };
+    expect(() => parseEnv(apiEnvSchema, production)).toThrow(
+      /MFA_ENCRYPTION_KEY/,
+    );
+    expect(() =>
+      parseEnv(apiEnvSchema, {
+        ...production,
+        MFA_ENCRYPTION_KEY: 'k'.repeat(40),
+      }),
+    ).not.toThrow();
+  });
+
+  it('requires admin two-step sign-in in production unless set otherwise', () => {
+    const base = { ...valid, JWT_SECRET: 'x'.repeat(40) };
+    const key = { MFA_ENCRYPTION_KEY: 'k'.repeat(40) };
+    expect(parseEnv(apiEnvSchema, base).ADMIN_MFA_REQUIRED).toBe(false);
+    expect(
+      parseEnv(apiEnvSchema, { ...base, ...key, NODE_ENV: 'production' })
+        .ADMIN_MFA_REQUIRED,
+    ).toBe(true);
+    expect(
+      parseEnv(apiEnvSchema, { ...base, ADMIN_MFA_REQUIRED: 'true' })
+        .ADMIN_MFA_REQUIRED,
+    ).toBe(true);
+  });
+
   it('explains a bad value without printing it', () => {
     let message = '';
     try {

@@ -14,7 +14,12 @@ import {
   productSchema,
   stockMovementSchema,
 } from './commerce-models.js';
-import { sessionSchema, userSchema } from './identity-models.js';
+import {
+  invitationSchema,
+  sessionSchema,
+  userSchema,
+  verificationCodeSchema,
+} from './identity-models.js';
 import { baseSchemaOptions, tenantFields } from './schema.js';
 
 export const organizationSchema = new Schema(
@@ -37,6 +42,25 @@ export const marketSchema = new Schema(
   baseSchemaOptions,
 );
 
+const locationFields = {
+  ...tenantFields,
+  /** Short and unique within the country. */
+  code: { type: String, required: true, immutable: true },
+  name: { type: String, required: true },
+  address: { type: String },
+  isEnabled: { type: Boolean, required: true, default: true },
+} as const;
+
+export const branchSchema = new Schema(locationFields, baseSchemaOptions);
+
+export const warehouseSchema = new Schema(
+  {
+    ...locationFields,
+    branchId: { type: Schema.Types.ObjectId },
+  },
+  baseSchemaOptions,
+);
+
 /** Returns the models bound to one connection. */
 export function getModels(connection: Connection) {
   return {
@@ -48,6 +72,14 @@ export function getModels(connection: Connection) {
     Market: connection.model('Market', marketSchema, 'markets'),
     User: connection.model('User', userSchema, 'users'),
     Session: connection.model('Session', sessionSchema, 'sessions'),
+    Invitation: connection.model('Invitation', invitationSchema, 'invitations'),
+    VerificationCode: connection.model(
+      'VerificationCode',
+      verificationCodeSchema,
+      'verificationCodes',
+    ),
+    Branch: connection.model('Branch', branchSchema, 'branches'),
+    Warehouse: connection.model('Warehouse', warehouseSchema, 'warehouses'),
     DeliveryArea: connection.model(
       'DeliveryArea',
       deliveryAreaSchema,

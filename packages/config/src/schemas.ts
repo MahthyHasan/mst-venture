@@ -54,6 +54,16 @@ export const apiEnvSchema = workerEnvSchema
       .transform((value) => value === 'true'),
     /** Signs access tokens. */
     JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
+    /** Encrypts two-step sign-in secrets stored in the database. */
+    MFA_ENCRYPTION_KEY: z
+      .string()
+      .min(32, 'must be at least 32 characters')
+      .default('dev-only-mfa-key-not-for-production-0000'),
+    /**
+     * Group and country admins must set up two-step sign-in before they can
+     * work. On by default in production; off locally so demos stay quick.
+     */
+    ADMIN_MFA_REQUIRED: z.enum(['true', 'false']).optional(),
   })
   .refine(
     (env) =>
@@ -62,7 +72,23 @@ export const apiEnvSchema = workerEnvSchema
       path: ['JWT_SECRET'],
       message: 'the development example cannot be used in production',
     },
-  );
+  )
+  .refine(
+    (env) =>
+      env.NODE_ENV !== 'production' ||
+      !env.MFA_ENCRYPTION_KEY.startsWith('dev-only'),
+    {
+      path: ['MFA_ENCRYPTION_KEY'],
+      message: 'the development default cannot be used in production',
+    },
+  )
+  .transform((env) => ({
+    ...env,
+    ADMIN_MFA_REQUIRED:
+      env.ADMIN_MFA_REQUIRED === undefined
+        ? env.NODE_ENV === 'production'
+        : env.ADMIN_MFA_REQUIRED === 'true',
+  }));
 
 export type DbEnv = z.output<typeof dbEnvSchema>;
 export type WorkerEnv = z.output<typeof workerEnvSchema>;

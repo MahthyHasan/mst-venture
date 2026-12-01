@@ -17,6 +17,21 @@ import type {
   StockUpdateRequest,
 } from './commerce.js';
 import type { CountryCode } from './markets.js';
+import type {
+  AcceptInvitationRequest,
+  ConfirmVerificationRequest,
+  InviteStaffRequest,
+  LocationInput,
+  LocationUpdate,
+  MfaDisableRequest,
+  MfaEnableRequest,
+  SendVerificationRequest,
+  SetRolesRequest,
+  UpdateMarketRequest,
+  UpdateOrganizationRequest,
+  WarehouseInput,
+  WarehouseUpdate,
+} from './staff.js';
 import { apiErrorSchema } from './errors.js';
 import { API_BASE_PATH, apiRoutes, type RouteContract } from './routes.js';
 
@@ -181,6 +196,35 @@ export function createApiClient(options: ApiClientOptions) {
       form.append('file', file);
       return request('uploadProductImage', { params: { id }, form });
     },
+    mfaSetup: () => request('mfaSetup'),
+    mfaEnable: (body: MfaEnableRequest) => request('mfaEnable', { body }),
+    mfaDisable: (body: MfaDisableRequest) => request('mfaDisable', { body }),
+    sendVerification: (body: SendVerificationRequest) =>
+      request('sendVerification', { body }),
+    confirmVerification: (body: ConfirmVerificationRequest) =>
+      request('confirmVerification', { body }),
+    acceptInvitation: (body: AcceptInvitationRequest) =>
+      request('acceptInvitation', { body }),
+    team: () => request('team'),
+    inviteStaff: (body: InviteStaffRequest) => request('inviteStaff', { body }),
+    revokeInvitation: (id: string) =>
+      request('revokeInvitation', { params: { id } }),
+    suspendStaff: (id: string) => request('suspendStaff', { params: { id } }),
+    activateStaff: (id: string) => request('activateStaff', { params: { id } }),
+    setStaffRoles: (id: string, body: SetRolesRequest) =>
+      request('setStaffRoles', { params: { id }, body }),
+    setup: () => request('setup'),
+    updateOrganization: (body: UpdateOrganizationRequest) =>
+      request('updateOrganization', { body }),
+    updateMarket: (country: CountryCode, body: UpdateMarketRequest) =>
+      request('updateMarket', { params: { country }, body }),
+    createBranch: (body: LocationInput) => request('createBranch', { body }),
+    updateBranch: (id: string, body: LocationUpdate) =>
+      request('updateBranch', { params: { id }, body }),
+    createWarehouse: (body: WarehouseInput) =>
+      request('createWarehouse', { body }),
+    updateWarehouse: (id: string, body: WarehouseUpdate) =>
+      request('updateWarehouse', { params: { id }, body }),
     driverJobs: () => request('driverJobs'),
     startDelivery: (id: string) => request('startDelivery', { params: { id } }),
     completeDelivery: (id: string, body: CompleteDeliveryRequest) =>

@@ -8,7 +8,8 @@
     "dev": {
       "cache": false,
       "persistent": true,
-      "dependsOn": ["^build"]
+      "dependsOn": ["^build"],
+      "passThroughEnv": ["ADMIN_MFA_REQUIRED", "MFA_ENCRYPTION_KEY"]
     },
     "lint": {
       "dependsOn": ["^build"]
