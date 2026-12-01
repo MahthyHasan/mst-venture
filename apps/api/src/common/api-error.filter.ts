@@ -17,6 +17,7 @@ const domainStatus: Record<DomainErrorCode, HttpStatus> = {
   UNAVAILABLE: HttpStatus.SERVICE_UNAVAILABLE,
   CONFLICT: HttpStatus.CONFLICT,
   NOT_FOUND: HttpStatus.NOT_FOUND,
+  MFA_REQUIRED: HttpStatus.UNAUTHORIZED,
 };
 
 function codeFor(status: number): string {
@@ -52,7 +53,10 @@ export class ApiErrorFilter implements ExceptionFilter {
   private describe(exception: unknown) {
     if (exception instanceof DomainError) {
       const status = domainStatus[exception.code];
-      return { status, code: codeFor(status), message: exception.message };
+      // The sign-in form tells this apart from a wrong password.
+      const code =
+        exception.code === 'MFA_REQUIRED' ? 'MFA_REQUIRED' : codeFor(status);
+      return { status, code, message: exception.message };
     }
 
     if (exception instanceof HttpException) {

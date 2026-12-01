@@ -164,6 +164,8 @@ describe('customer account features', () => {
       sendPasswordResetCode: async (message) => {
         sent.push(message);
       },
+      sendVerificationCode: async () => undefined,
+      sendInvitation: async () => undefined,
     });
     const service = (
       options = { exposeDevCodes: true },

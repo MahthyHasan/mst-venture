@@ -16,7 +16,10 @@ export type Permission =
   | 'inventory.stock.manage'
   | 'audit.log.read'
   | 'catalog.product.manage'
-  | 'support.message.read';
+  | 'support.message.read'
+  | 'staff.member.manage'
+  | 'setup.location.manage'
+  | 'setup.market.manage';
 
 const everythingButDriving: Permission[] = [
   'orders.order.read',
@@ -26,13 +29,23 @@ const everythingButDriving: Permission[] = [
   'inventory.stock.manage',
   'audit.log.read',
   'catalog.product.manage',
+  'staff.member.manage',
+  'setup.location.manage',
 ];
+
+/** Roles that can change other people's access or the setup of a country. */
+export const requiresMfa = (roles: readonly RoleAssignment[]) =>
+  roles.some((r) => r.role === 'super_admin' || r.role === 'country_admin');
 
 export const isSuperAdmin = (roles: readonly RoleAssignment[]) =>
   roles.some((r) => r.role === 'super_admin');
 
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
-  super_admin: [...everythingButDriving, 'support.message.read'],
+  super_admin: [
+    ...everythingButDriving,
+    'support.message.read',
+    'setup.market.manage',
+  ],
   country_admin: everythingButDriving,
   order_manager: ['orders.order.read', 'orders.order.fulfil'],
   warehouse_staff: [

@@ -151,6 +151,40 @@ describe('country and role isolation over HTTP', () => {
         },
       ],
       ['post', `/api/v1/staff/products/${ANY}`, { name: 'Nope' }],
+      ['get', '/api/v1/staff/team', {}],
+      [
+        'post',
+        '/api/v1/staff/team/invitations',
+        {
+          name: 'Nope',
+          email: 'nope@example.com',
+          role: 'driver',
+          countryCode: 'LK',
+        },
+      ],
+      ['post', `/api/v1/staff/team/invitations/${ANY}/revoke`, {}],
+      ['post', `/api/v1/staff/team/members/${ANY}/suspend`, {}],
+      ['post', `/api/v1/staff/team/members/${ANY}/activate`, {}],
+      [
+        'post',
+        `/api/v1/staff/team/members/${ANY}/roles`,
+        { roles: [{ role: 'driver', countryCode: 'LK' }] },
+      ],
+      ['get', '/api/v1/staff/setup', {}],
+      ['post', '/api/v1/staff/setup/organization', { name: 'Nope' }],
+      ['post', '/api/v1/staff/setup/markets/LK', { isEnabled: false }],
+      [
+        'post',
+        '/api/v1/staff/setup/branches',
+        { countryCode: 'LK', code: 'nope-main', name: 'Nope' },
+      ],
+      ['post', `/api/v1/staff/setup/branches/${ANY}`, { name: 'Nope' }],
+      [
+        'post',
+        '/api/v1/staff/setup/warehouses',
+        { countryCode: 'LK', code: 'nope-wh', name: 'Nope' },
+      ],
+      ['post', `/api/v1/staff/setup/warehouses/${ANY}`, { name: 'Nope' }],
       ['get', '/api/v1/driver/jobs', {}],
     ];
 

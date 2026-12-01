@@ -136,6 +136,32 @@ export async function seedDemo(uri: string, nodeEnv: string): Promise<void> {
     const organizationId = organization._id;
     await models.Market.updateMany({}, { isEnabled: true });
 
+    // One branch and one warehouse in each country, to start from.
+    for (const [countryCode, place] of [
+      ['LK', 'Colombo'],
+      ['QA', 'Doha'],
+    ] as const) {
+      const [branch] = await models.Branch.create([
+        {
+          organizationId,
+          countryCode,
+          code: `${place.toLowerCase()}-main`,
+          name: `${place} main branch`,
+          isEnabled: true,
+        },
+      ]);
+      await models.Warehouse.create([
+        {
+          organizationId,
+          countryCode,
+          code: `${place.toLowerCase()}-warehouse`,
+          name: `${place} warehouse`,
+          branchId: branch!._id,
+          isEnabled: true,
+        },
+      ]);
+    }
+
     const passwordHash = await hashPassword(DEMO_PASSWORD);
     const [, admin] = await models.User.create(
       DEMO_ACCOUNTS.map((account) => ({

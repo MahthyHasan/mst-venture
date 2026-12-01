@@ -15,18 +15,9 @@ import { DomainError } from '../errors.js';
 import type { AuditService } from '../audit/audit.service.js';
 import { hashPassword } from '../identity/passwords.js';
 import type { SessionService } from '../identity/session.service.js';
+import type { Notifier } from '../notify/notifier.js';
 
-export interface ResetMessage {
-  to: { email?: string; phone?: string };
-  code: string;
-}
-
-/** Sends a code to a customer. Email or SMS in production. */
-export interface Notifier {
-  /** False when nothing can be sent, such as before a provider is set up. */
-  readonly available: boolean;
-  sendPasswordResetCode(message: ResetMessage): Promise<void>;
-}
+export type { Notifier, ResetMessage } from '../notify/notifier.js';
 
 export const CODE_MINUTES = 10;
 export const TOKEN_MINUTES = 15;

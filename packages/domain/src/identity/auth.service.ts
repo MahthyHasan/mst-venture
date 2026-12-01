@@ -10,6 +10,8 @@ import { SEED_ORGANIZATION, type Models } from '@mst/db';
 import type { AuditService } from '../audit/audit.service.js';
 import { DomainError } from '../errors.js';
 import { hashPassword, verifyPassword } from './passwords.js';
+import type { MfaService } from './mfa.service.js';
+import { requiresMfa } from './permissions.js';
 import { toRoles, type SessionService } from './session.service.js';
 
 interface UserRecord {
@@ -18,15 +20,28 @@ interface UserRecord {
   email?: string | null;
   phone?: string | null;
   roles?: { role: string; countryCode?: string | null }[] | null;
+  emailVerifiedAt?: Date | null;
+  phoneVerifiedAt?: Date | null;
+  mfaEnabled?: boolean | null;
 }
 
-function toUser(record: UserRecord): User {
+function toUser(record: UserRecord, requireAdminMfa = false): User {
+  const roles = toRoles(record.roles);
+  const staff = roles.length > 0;
   return {
     id: record._id.toString(),
     name: record.name,
     email: record.email ?? undefined,
     phone: record.phone ?? undefined,
-    roles: toRoles(record.roles),
+    roles,
+    emailVerified: record.email ? Boolean(record.emailVerifiedAt) : undefined,
+    phoneVerified: record.phone ? Boolean(record.phoneVerifiedAt) : undefined,
+    mfaEnabled:
+      staff || record.mfaEnabled ? Boolean(record.mfaEnabled) : undefined,
+    mfaSetupRequired:
+      requireAdminMfa && requiresMfa(roles) && !record.mfaEnabled
+        ? true
+        : undefined,
   };
 }
 
@@ -45,6 +60,10 @@ export class AuthService {
     private readonly models: Pick<Models, 'Organization' | 'User'>,
     private readonly sessions: SessionService,
     private readonly audit?: AuditService,
+    private readonly mfa?: MfaService,
+    private readonly options: { requireAdminMfa: boolean } = {
+      requireAdminMfa: false,
+    },
   ) {}
 
   /** Creates a customer account. Input must already match the contract. */
@@ -85,7 +104,7 @@ export class AuthService {
       summary: 'Account created',
     });
     return {
-      user: toUser(user),
+      user: toUser(user, this.options.requireAdminMfa),
       tokens: await this.sessions.start(
         { userId: user._id.toString(), organizationId },
         userAgent,
@@ -123,6 +142,29 @@ export class AuthService {
       throw badCredentials();
     }
 
+    if (user.mfaEnabled) {
+      if (!input.mfaCode) {
+        throw new DomainError(
+          'MFA_REQUIRED',
+          'Enter the code from your authenticator app.',
+        );
+      }
+      if (
+        !this.mfa ||
+        !(await this.mfa.check(user._id.toString(), input.mfaCode))
+      ) {
+        await this.audit?.record({
+          organizationId,
+          actorUserId: user._id.toString(),
+          action: 'auth.sign_in_failed',
+          targetType: 'user',
+          targetId: user._id.toString(),
+          summary: 'Sign-in refused: wrong two-step code',
+        });
+        throw new DomainError('UNAUTHENTICATED', 'The code is not correct.');
+      }
+    }
+
     await this.audit?.record({
       organizationId,
       actorUserId: user._id.toString(),
@@ -132,7 +174,7 @@ export class AuthService {
       summary: 'Signed in',
     });
     return {
-      user: toUser(user),
+      user: toUser(user, this.options.requireAdminMfa),
       tokens: await this.sessions.start(
         { userId: user._id.toString(), organizationId },
         userAgent,
@@ -143,7 +185,7 @@ export class AuthService {
   async profile(userId: string): Promise<User> {
     const user = await this.models.User.findById(userId).lean();
     if (!user) throw new DomainError('NOT_FOUND', 'Account not found.');
-    return toUser(user);
+    return toUser(user, this.options.requireAdminMfa);
   }
 
   private identifierFilter(identifier: string) {

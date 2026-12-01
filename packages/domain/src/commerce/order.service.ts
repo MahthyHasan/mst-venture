@@ -17,6 +17,7 @@ import { DomainError } from '../errors.js';
 import { inTransaction } from '../transaction.js';
 import type { AuditService } from '../audit/audit.service.js';
 import { countriesFor, requireScope } from '../identity/permissions.js';
+import { ScopedRepository, scopeFor } from '../scope/scoped-repository.js';
 import { toRoles, type Principal } from '../identity/session.service.js';
 import type { CatalogService } from './catalog.service.js';
 
@@ -257,10 +258,9 @@ export class OrderService {
   }
 
   async staffList(principal: Principal): Promise<OrderList> {
-    const scope = requireScope(principal.roles, 'orders.order.read');
-    const orders = await this.models.Order.find({
-      countryCode: { $in: scope },
-    })
+    const scope = scopeFor(principal, 'orders.order.read');
+    const orders = await new ScopedRepository(this.models.Order)
+      .find(scope)
       .sort({ createdAt: -1 })
       .limit(200);
     return { orders: orders.map(toOrder) };

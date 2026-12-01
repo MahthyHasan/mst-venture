@@ -1,3 +1,4 @@
+import { ScopedRepository, scopeFor } from '../scope/scoped-repository.js';
 import { calculateTotals } from '../pricing/pricing.js';
 import type {
   AreaList,
@@ -176,10 +177,10 @@ export class CatalogService {
   }
 
   async stock(principal: Principal): Promise<StockList> {
-    const scope = requireScope(principal.roles, 'inventory.stock.read');
-    const settings = await this.models.MarketProduct.find({
-      countryCode: { $in: scope },
-    }).lean();
+    const scope = scopeFor(principal, 'inventory.stock.read');
+    const settings = await new ScopedRepository(this.models.MarketProduct)
+      .find(scope)
+      .lean();
     return { items: await this.stockItems(settings) };
   }
 

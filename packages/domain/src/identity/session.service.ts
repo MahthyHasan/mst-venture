@@ -2,6 +2,7 @@ import type { RoleAssignment, SessionList, TokenPair } from '@mst/contracts';
 import type { Models } from '@mst/db';
 import { Types } from 'mongoose';
 import { DomainError } from '../errors.js';
+import { requiresMfa } from './permissions.js';
 import {
   AccessTokens,
   createRefreshToken,
@@ -20,8 +21,10 @@ export interface Principal {
   userId: string;
   sessionId: string;
   organizationId: string;
-  /** Staff access. Empty for customers. */
+  /** Staff access. Empty for customers, and while MFA setup is pending. */
   roles: RoleAssignment[];
+  /** True when the account's roles are held back until two-step sign-in is set up. */
+  mfaSetupRequired?: boolean;
 }
 
 type RevokeReason = 'logout' | 'reuse' | 'account';
@@ -44,6 +47,9 @@ export class SessionService {
     private readonly models: Pick<Models, 'Session' | 'User'>,
     private readonly accessTokens: AccessTokens,
     private readonly now: () => Date = () => new Date(),
+    private readonly options: { requireAdminMfa: boolean } = {
+      requireAdminMfa: false,
+    },
   ) {}
 
   async start(
@@ -160,15 +166,30 @@ export class SessionService {
         expiresAt: { $gt: now },
       }),
       this.models.User.findOne({ _id: claims.userId, status: 'active' })
-        .select('organizationId roles')
+        .select('organizationId roles mfaEnabled')
         .lean(),
     ]);
     if (!session || !user) throw signedOut();
 
+    const roles = toRoles(user.roles);
+    // Admins who have not set up two-step sign-in keep their session, but
+    // hold no roles, so every staff route refuses them until they do.
+    if (
+      this.options.requireAdminMfa &&
+      requiresMfa(roles) &&
+      !user.mfaEnabled
+    ) {
+      return {
+        ...claims,
+        organizationId: user.organizationId.toString(),
+        roles: [],
+        mfaSetupRequired: true,
+      };
+    }
     return {
       ...claims,
       organizationId: user.organizationId.toString(),
-      roles: toRoles(user.roles),
+      roles,
     };
   }
 

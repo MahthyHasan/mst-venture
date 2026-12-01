@@ -38,6 +38,8 @@ export class AppModule {
         SecurityModule.register(env.REDIS_URL),
         AuthModule.register(env.JWT_SECRET, {
           production: env.NODE_ENV === 'production',
+          mfaEncryptionKey: env.MFA_ENCRYPTION_KEY,
+          requireAdminMfa: env.ADMIN_MFA_REQUIRED,
         }),
         AccountModule,
         CommerceModule.register({
