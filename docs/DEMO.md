@@ -33,19 +33,20 @@ Each sign-in page has buttons for these. Password for all: `demo-password-123`.
 
 ## Five-minute script
 
-1. **Website, as a visitor.** The welcome page asks where the delivery goes. Choose *Sri Lanka*, then the area *Colombo*. Products show in LKR. Use *Deliver to* in the header to switch to *Qatar*: different products (dates, laban) and QAR prices. Each country has its own cart.
-2. **Order for Sri Lanka.** Add Samba rice and Eggs, open the cart, go to checkout, enter the recipient (a family member in Sri Lanka), choose *Cash on delivery*, sign in as *Demo buyer* when asked and place the order. *My orders* shows the progress tracker and the 6-digit delivery code.
+1. **Website, as a visitor.** The home page has the hero banners and categories. Open *Shop* (or *Popular Right Now*): it asks where the delivery goes. Choose *Sri Lanka*, then the area *Colombo*. Products show in LKR, with filters (category, price, in stock), sorting, grid or list view and pages. Use *Deliver to* in the header to switch to *Qatar*: different products (dates, laban) and QAR prices. Each country has its own cart, wishlist and compare list.
+2. **Order for Sri Lanka.** Open a product page, add Samba rice, add Eggs from the shop, then open the *Cart* page, accept the terms and continue to checkout. Sign in as *Demo buyer* on the page, enter the recipient (a family member in Sri Lanka), tick *Save this address*, choose *Cash on delivery* and place the order. The confirmation page shows the 6-digit delivery code; *My account > Orders* shows the progress tracker, with *Order again*.
 3. **Portal, as Sri Lanka operations.** The *Overview* shows the order needing attention. In *Orders*, click *Start picking*, *Mark as packed*, *Ready for dispatch*, then choose the driver under *Dispatch*. Click an order to see its full detail.
 4. **Stock protection.** On the website, add the Coconut (3 left) to the cart. In the portal, open *Prices and stock*: stock held for orders is shown, and prices and availability can be changed.
 5. **Country isolation.** Sign out and sign in as *Qatar operations*: the Sri Lankan order is not visible.
 6. **Driver, at phone size.** Sign in as *Driver, Sri Lanka*. Start the delivery, enter the buyer's code and the cash received, and complete it. A wrong code or wrong amount is refused.
-7. **Website.** *My orders* now shows *Delivered* and *paid*, with the full history.
+7. **Website.** *My account > Orders* now lists the order under *Delivered*, and the order page shows *paid* with the full history.
+8. **The rest of the website.** Saved addresses (*My account > Addresses*), *Forgot your password?* (a 6-digit code; in this demonstration it is shown on the page because no message is sent), the contact form (messages are kept for the group admin), About, FAQ, Blog and the policy pages. The policy and terms pages are **drafts for a lawyer to review**.
 
 ## What is real and what is a stand-in
 
 | Area | In this demonstration |
 |---|---|
-| Pricing, stock, order rules, country limits | Real, enforced by the server and covered by 81 integration tests |
+| Pricing, stock, order rules, country limits | Real, enforced by the server and covered by 142 integration tests |
 | Overselling | Prevented: simultaneous orders for the last unit produce exactly the available number of orders |
 | Card payment | **Stand-in.** "Test card" marks the order paid and charges nothing. It is refused when `NODE_ENV=production` |
 | Cash on delivery | Real flow: the driver must collect the exact total |
@@ -54,12 +55,20 @@ Each sign-in page has buttons for these. Password for all: `demo-password-123`.
 | Delivery slots, tax, coupons | Not built |
 | Maps and live location | Not built. The driver app opens the phone's maps app |
 | Languages | Interface in English; product names also show in Arabic |
-| Product pictures | **Illustrated placeholders by category.** Real photos need an upload feature and your photos |
+| Product pictures | Staff add products and upload real photos in the portal (*Products*). Products without a photo show an illustrated tile. Photos are not resized yet |
 | Sign-in storage | Browser storage. Production should use secure cookies |
+
+## Look and feel
+
+The storefront follows a grocery template style (teal and lime). See [DESIGN.md](DESIGN.md) for the palette, where each part lives, and the note on template images.
+
+## Also in the portal
+
+- **Products:** add a product with its price and opening stock per country, upload or replace its photo, and (group admin) edit shared details.
+- **Activity:** who did what, with values before and after. Country admins see only their own country.
+- Repeated wrong passwords are blocked (8 per account per 15 minutes).
 
 ## Not yet safe for real customers
 
-- No limit on password attempts (task P1-08).
-- Phone and email are not verified, and there is no password reset (P1-03).
-- No audit log of staff actions (P1-07).
+- Phone and email are not verified. Password reset works, but no message is sent: the code is shown on the page in development and the API refuses the request in production until an email or SMS provider is connected (P1-03).
 - Not deployed: it runs only on this computer (P0-10).

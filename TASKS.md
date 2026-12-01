@@ -15,10 +15,10 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
 
 | Area | In the demonstration | Still open in the task list |
 |---|---|---|
-| Interface (P0-11, P4, P1-10) | Designed storefront, cart drawer, checkout, order tracking, staff portal with dashboard, mobile driver app | Arabic storefront, product photos, saved addresses |
+| Interface (P0-11, P4, P1-10) | Storefront in the client template style with all its customer pages (home, shop with filters, product, cart, checkout, order tracking, account with saved addresses, wishlist, compare, sign-in and password reset, about, contact, FAQ, blog, policies), staff portal with dashboard, mobile driver app | Arabic storefront, legal text review, the template's own photography (needs its licence) |
 | Roles and country scope (P1-04, P1-05) | Fixed roles, country limits on every staff action, tested | Role management, scope for branches and warehouses |
 | Delivery areas (P2-03, P2-04) | Named areas with a fee | Map zones, slots, capacity |
-| Catalog (P2-05 to P2-09) | Products, per-market price and availability, stock | Categories, images, tax rules, import, translations |
+| Catalog (P2-05 to P2-09) | Products added in the portal with photos, per-market price and availability, stock | Category management, resized images, tax rules, import, translations |
 | Inventory (P3-01, P3-03) | Reserve, cancel, deliver, append-only history, no overselling | Batches and expiry, adjustments with approval, purchasing |
 | Storefront and checkout (P4, P5) | Destination, cart per market, server pricing, cash and test-card orders | Real payments, webhooks, refunds, coupons, notifications |
 | Fulfilment and delivery (P6, P7) | Status steps, driver assignment, code and cash proof | Pick lists, substitutions, offline, location, photos |
@@ -28,7 +28,7 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
 | Phase | Name | Tasks | Days | Weeks | Status |
 |---|---|---|---|---|---|
 | P0 | Foundation | 14 | 15 | 1-3 | In progress (9 of 14) |
-| P1 | Identity, access and markets | 11 | 20 | 4-7 | In progress (2 of 11) |
+| P1 | Identity, access and markets | 11 | 20 | 4-7 | In progress (6 of 11) |
 | P2 | Addresses, zones and catalog | 13 | 25 | 8-12 | Not started |
 | P3 | Inventory and procurement | 12 | 20 | 13-16 | Not started |
 | P4 | Storefront and cart | 11 | 25 | 17-21 | Not started |
@@ -137,30 +137,37 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
 - [ ] **P1-03 · OTP and password reset** (2 d)
   SMS and email adapters with local mocks; expiring, single-use codes with attempt limits.
   *Done when:* expired, reused and wrong codes fail. *Needs:* B-04 for real SMS.
-- [ ] **P1-04 · Roles and permissions** (2 d)
+  *Status:* password reset is done and tested: hashed 6-digit code, 10 minutes, single use, 5 attempts, one-time token, all sessions revoked, rate limits, a console notifier in development and a refusal in production. Open: verifying a phone or email at sign-up (OTP), and real SMS and email adapters.
+- [x] **P1-04 · Roles and permissions** (2 d)
   Permissions as `module.resource.action`; seed release 1 roles (Plan §4.7); scoped role assignments.
   *Done when:* endpoints declare permissions and deny by default.
+  *Status:* done; awaiting the developer's line-by-line review. Permissions are checked in the services (`requireScope`) and every route needs sign-in; unit tests cover deny by default and country limits. Role management screens belong to P1-06 and P1-09.
 - [ ] **P1-05 · Scope enforcement** (3 d)
   NestJS guards and a base repository that requires a scope object and filters by organization, country, branch or warehouse.
   *Done when:* an unscoped query cannot compile or is refused. *Needs:* P1-04.
+  *Status:* services build their filters from `requireScope`, and isolation tests prove it for every staff route. Open: a shared base repository that makes an unscoped query impossible to write, and branch and warehouse scope.
 - [ ] **P1-06 · Staff invitations and MFA** (2 d)
   Invite, activate, suspend staff; require MFA for privileged roles.
   *Done when:* a suspended user loses access immediately.
 - [ ] **P1-07 · Audit log** (1 d)
   Append-only record of actor, action, target, before and after values, and time.
   *Done when:* role and configuration changes appear in the log.
-- [ ] **P1-08 · Rate limiting and API protection** (1 d)
+  *Status:* in place for orders, stock, prices, products and sign-ins, with a portal Activity page. Open: role and market configuration changes, which do not exist yet.
+- [x] **P1-08 · Rate limiting and API protection** (1 d)
   Limits on login, OTP and public endpoints; security headers; allowed origins.
   *Done when:* repeated attempts are blocked.
+  *Status:* done: Redis-backed limits with in-memory fallback, browser security headers on the API and web apps. Open: a full script policy for the web apps (P8-08).
 - [ ] **P1-09 · Organization and market setup** (2 d)
   Organizations, markets (currency, exponent, time zone, on/off flag), branches and warehouses with portal screens.
   *Done when:* admins can manage both countries.
-- [ ] **P1-10 · Portal shell** (1 d)
+- [x] **P1-10 · Portal shell** (1 d)
   Login, navigation and country switcher that show only permitted modules.
   *Done when:* menus differ correctly by role.
-- [ ] **P1-11 · Isolation tests** (1 d)
+  *Status:* done: sign-in, navigation, a country switcher limited to the account's countries, and a Messages page only the group admin sees. The menu will grow as modules arrive.
+- [x] **P1-11 · Isolation tests** (1 d)
   Automated tests for cross-country and cross-branch access, reused for every new endpoint.
   *Done when:* they run in CI and pass.
+  *Status:* done for countries (`apps/api/test/isolation.int-spec.ts`, 33 tests: visitors, customers, drivers, Sri Lankan staff against Qatari orders, stock, products, drivers and activity). Add each new staff route to its tables. Branch tests wait for branches (P1-09).
 
 ## P2: Addresses, zones and catalog (25 days)
 
@@ -187,6 +194,7 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
 - [ ] **P2-07 · Image uploads** (2 d)
   Secure upload to storage with type, size and content checks, plus resized versions.
   *Done when:* invalid files are rejected.
+  *Status:* upload, byte-level checks, storage and serving done. Open: resized versions.
 - [ ] **P2-08 · Market availability and prices** (2 d)
   Per-market availability and prices in integer minor units, with price history.
   *Done when:* a new product is not sellable until enabled for a market.
