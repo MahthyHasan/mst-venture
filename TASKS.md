@@ -20,7 +20,7 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
 | Delivery areas (P2-03, P2-04) | Named areas with a fee, delivery zones drawn as outlines with their own fee, free-delivery rule and slots with capacity | Choosing a slot at checkout (P5-02), a map to draw zones on |
 | Catalog (P2-05 to P2-13) | Products with categories, brands, variants, descriptions, Arabic texts, tax, price history, CSV import and search, per-market price and availability, stock | Resized images (P2-07), a maps provider (P2-02) |
 | Inventory (P3-01, P3-03) | Batches and expiry, FEFO, reserve, cancel, deliver, adjustments with approval, transfers, purchasing, alerts, no overselling | Orders are filled from one warehouse each (the zone's or the country default) |
-| Storefront and checkout (P4, P5) | Destination, saved cart per market, discount codes, server pricing, cash and test-card orders | Real payments, webhooks, refunds, notifications |
+| Storefront and checkout (P4, P5) | Destination, saved cart per market, discount codes, delivery slots, server pricing, cash, card (stand-in provider), bank transfer, refunds, signed webhooks, daily check, messages (logged) | A real card provider in each country, real email and SMS |
 | Fulfilment and delivery (P6, P7) | Status steps, driver assignment, code and cash proof | Pick lists, substitutions, offline, location, photos |
 
 ## Progress summary
@@ -32,7 +32,7 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
 | P2 | Addresses, zones and catalog | 13 | 25 | 8-12 | In progress (11 of 13; open: P2-02 maps provider, P2-07 resized images) |
 | P3 | Inventory and procurement | 12 | 20 | 13-16 | Done (12 of 12) |
 | P4 | Storefront and cart | 11 | 25 | 17-21 | In progress (8 of 11; open: P4-01 per-language addresses and full Arabic wording, P4-10 analytics tool, P4-11 Playwright) |
-| P5 | Checkout, orders and payments | 17 | 35 | 22-28 | Not started |
+| P5 | Checkout, orders and payments | 17 | 35 | 22-28 | In progress (14 of 17; open: P5-07 and P5-08 real card providers, P5-17 tests against them) |
 | P6 | Fulfilment | 6 | 15 | 29-31 | Not started |
 | P7 | Delivery and driver web app | 12 | 25 | 32-36 | Not started |
 | P8 | Support, reporting and hardening | 11 | 25 | 37-41 | Not started |
@@ -335,57 +335,74 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
 
 **Goal:** safe orders and verified money in both countries. **Exit:** failure and fraud cases pass for both providers.
 
-- [ ] **P5-01 · Idempotency** (2 d)
+- [x] **P5-01 · Idempotency** (2 d)
   Store keys and results for checkout and payment actions.
   *Done when:* repeated requests return the first result.
-- [ ] **P5-02 · Slot booking** (2 d)
+  *Status:* done: every checkout keeps its first answer under its key; a repeat returns the same order (ten simultaneous copies make one), and a key cannot be reused for a different request. A failed request leaves no trace, so it can be sent again. Used for checkout; card payments use the payment's own ID as the provider's key and refunds use the refund's ID.
+- [x] **P5-02 · Slot booking** (2 d)
   Take and release slot capacity atomically.
   *Done when:* a full slot cannot be overbooked.
-- [ ] **P5-03 · Checkout transaction** (4 d)
+  *Status:* done: a place in a slot is taken with a conditional update inside the checkout transaction, so a full slot fails the whole order (tested with six simultaneous orders for the last place), and cancelling gives it back. Choosing a slot is optional in the API and offered on the checkout page for a location inside a zone.
+- [x] **P5-03 · Checkout transaction** (4 d)
   Validate, recalculate, reserve stock and slot, create order snapshots and numbers, write outbox event (Plan §4.4).
   *Done when:* any failure leaves no partial data. *Needs:* P3-03, P4-07, P5-01, P5-02.
-- [ ] **P5-04 · Order state machine** (3 d)
+  *Status:* done: one transaction takes the slot, the coupon use and the stock, creates the order with its price, tax, address and slot snapshots and the payment record, and writes the outbox event and audit entry; a failure at any step leaves nothing (tested for a full slot and a stale total). The provider is asked after the transaction, because a provider call cannot be rolled back.
+- [x] **P5-04 · Order state machine** (3 d)
   Controlled transitions, separate payment and refund status, event history.
   *Done when:* invalid transitions are refused.
-- [ ] **P5-05 · Checkout screens** (2 d)
+  *Status:* done: new status `pending_payment` (confirmed or cancelled from there). Order status, payment status (`unpaid`, `pending`, `under_review`, `paid`, `failed`) and refund status (`none`, `pending`, `partial`, `full`) are separate fields; an unpaid order cannot be picked. Every change writes history, an audit entry and an outbox event.
+- [x] **P5-05 · Checkout screens** (2 d)
   Address, slot, payment method, review and result pages.
   *Done when:* the result page reads status from the server only.
-- [ ] **P5-06 · Payment interface and mock** (2 d)
+  *Status:* done: delivery details, delivery time (slots), payment (only the methods the server says are available for this total), review with totals and discount code, and a result page that reads the order's state from the server only (it shows waiting, paid or cancelled, and offers pay again or the bank details). There is no separate review page: the summary beside the form is the review.
+- [x] **P5-06 · Payment interface and mock** (2 d)
   Common provider adapter and a mock that simulates success, failure and delay.
   *Done when:* checkout runs fully against the mock.
+  *Status:* done: `PaymentProvider` (create payment, get payment, refund, verify webhook, list transactions) and a stand-in `mock` provider that keeps its own books and sends signed webhooks; a hosted test page lets you pay or fail. Checkout runs fully against it. It is refused in production.
 - [ ] **P5-07 · Sri Lanka card payments** (3 d)
   Provider adapter with hosted card entry, status checks and refunds.
   *Done when:* sandbox scenarios pass. *Needs:* B-03.
+  *Status:* not started: needs the Sri Lankan provider chosen and sandbox keys (B-03, docs/CREDENTIALS.md). The adapter interface, webhook handling, refunds and reconciliation are ready for it; what remains is one adapter class for that provider and its sandbox scenarios.
 - [ ] **P5-08 · Qatar card payments** (3 d)
   Same capabilities for the Qatar provider.
   *Done when:* sandbox scenarios pass. *Needs:* B-03.
-- [ ] **P5-09 · Payment webhooks** (2 d)
+  *Status:* not started: same as P5-07, for the Qatar provider.
+- [x] **P5-09 · Payment webhooks** (2 d)
   Verify signature, amount and currency; process each event once.
   *Done when:* forged, duplicate and mismatched events are handled safely.
-- [ ] **P5-10 · Late and failed payments** (1 d)
+  *Status:* done for the interface and the stand-in provider: the signature is checked on the exact bytes (constant-time), the event is stored once per provider and ID, amount and currency must match or the payment is flagged for review and not counted, and unknown payments are recorded and ignored. Each real adapter must implement `verifyWebhook` for its provider.
+- [x] **P5-10 · Late and failed payments** (1 d)
   Retry reservation or refund when payment arrives after expiry; handle timeouts.
   *Done when:* no money is kept without an order or refund.
-- [ ] **P5-11 · Cash on delivery** (1 d)
+  *Status:* done: a job cancels unpaid online orders after 30 minutes (card) or 48 hours (bank transfer, unless staff are checking the proof); before cancelling it asks the provider, so a lost report cannot cost the buyer their order. A payment that arrives late puts the order back if stock is still there, otherwise (or if the buyer cancelled) it is refunded in full automatically.
+- [x] **P5-11 · Cash on delivery** (1 d)
   Eligibility rules per market and order confirmation without online payment.
   *Done when:* ineligible orders cannot select it.
-- [ ] **P5-12 · Bank transfer** (2 d)
+  *Status:* done: per market, the group admin can switch cash on delivery off and set the largest cash order; the quote lists which ways to pay are available for the total, and checkout refuses an ineligible one. Cash collected at delivery becomes a payment record, so it can be refunded.
+- [x] **P5-12 · Bank transfer** (2 d)
   Instructions, proof upload and authorized verification or rejection.
   *Done when:* an upload alone never confirms payment.
-- [ ] **P5-13 · Cancellations and refunds** (2 d)
+  *Status:* done: the buyer sees the bank details and a reference, and uploads a photo (judged by its bytes, kept private); the upload only puts the payment in front of staff. A person with `payments.verify` accepts it after finding the money, or rejects it with a reason so the buyer can send another. Staff see the receipt in the portal.
+- [x] **P5-13 · Cancellations and refunds** (2 d)
   Full and partial refunds with approval, stock release and audit.
   *Done when:* total refunds cannot exceed the payment.
-- [ ] **P5-14 · Daily reconciliation** (1 d)
+  *Status:* done: a staff member asks for a full or partial refund, a different person with `payments.refund.approve` approves, and the provider is paid back (a failed attempt is retried by a job). The total set aside never exceeds the payment, even for simultaneous requests. Cancelling a paid order refunds it in full and releases stock, slot and coupon. Every step is audited. Refunds by bank transfer or cash are sent by a person, who approves after sending.
+- [x] **P5-14 · Daily reconciliation** (1 d)
   Compare provider records with internal payments and flag differences.
   *Done when:* a planted mismatch is reported.
-- [ ] **P5-15 · Notifications** (2 d)
+  *Status:* done against the stand-in provider: every hour the worker compares yesterday's provider records with ours for each country (missing, extra, amount, status, refunds) and keeps a report; admins read reports and can run one in the portal (*Payments > Daily check*). A planted mismatch of each kind is reported in the tests.
+- [x] **P5-15 · Notifications** (2 d)
   Localized email and SMS templates sent through the outbox with retries.
   *Done when:* provider failure does not block orders.
-- [ ] **P5-16 · Order screens** (2 d)
+  *Status:* done, with a stand-in for sending: templates in English and Arabic (draft wording) for order received, waiting for payment, payment received, payment failed, out for delivery, delivered, not delivered, cancelled and refund sent; they are sent by the worker from the outbox with retries, once per message, and a provider outage never blocks an order (tested). Actual email and SMS need provider accounts (docs/CREDENTIALS.md); until then the worker only logs a masked recipient and the subject.
+- [x] **P5-16 · Order screens** (2 d)
   Portal order list and actions; buyer order history and details.
   *Done when:* each user sees only permitted orders.
+  *Status:* done: the portal lists orders by stage (including waiting for payment) with payment and refund state, delivery time, and a refund request on paid orders, plus a *Payments* page for bank transfers, refunds and the daily check; buyers see their orders with payment actions. Country and permission limits are covered by the isolation tests.
 - [ ] **P5-17 · Payment test suite** (1 d)
   Automated duplicate, forged, mismatch, timeout and late-payment cases for both adapters.
   *Done when:* all pass in CI.
+  *Status:* partly done, so left open: the duplicate, forged, mismatched-amount, provider-down, expired, lost-report and late-payment cases run against the stand-in provider for both currencies (domain and HTTP tests, in CI). The same cases must be run against each real adapter once P5-07 and P5-08 exist.
 
 ## P6: Fulfilment (15 days)
 

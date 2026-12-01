@@ -80,13 +80,24 @@ Sign in as *Warehouse, Sri Lanka* or as the group admin and open *Inventory*.
 - **Consent:** the first visit asks about counting page views. Nothing is sent unless *Allow* is pressed.
 - **Browser test:** with the system running, `pnpm test:browser` clicks through both markets at desktop and phone size.
 
+## Paying, refunds and the portal's Payments page
+
+- **Cash on delivery** works as before. **Card** goes to a stand-in for a bank's page (*Test payment page*): *Pay successfully* confirms the order, *Make the payment fail* leaves it waiting, with *Try again*. The order page only ever shows what the server knows; coming back from the payment page confirms nothing by itself.
+- **Bank transfer:** the order shows the (example) bank details and a reference. Upload any photo as the receipt: the order stays *waiting*. In the portal, *Payments > Bank transfers* shows the receipt; *Money received* confirms the order (the same person cannot be the only check: use a second admin for refunds, below).
+- **Time limit:** an unpaid card order is cancelled after 30 minutes and a bank transfer after 48 hours; stock and the delivery slot are released.
+- **Delivery time:** at checkout, find a location (try *Colombo*) to choose a delivery slot; a full slot cannot be chosen.
+- **Refunds:** on a paid order in the portal, *Refund…* asks for a full or partial refund. Another admin (for example the group admin) approves it under *Payments > Refunds*. A buyer who cancels a paid order is refunded in full at once.
+- **Daily check:** *Payments > Daily check* compares the (stand-in) provider's records with ours.
+- **Payment settings:** *Setup > Payment settings* (group admin) switches cash on delivery, sets the largest cash order and the bank details.
+- **Messages:** the worker writes a line for each message it would send (masked address and subject only); nothing is really sent yet.
+
 ## What is real and what is a stand-in
 
 | Area | In this demonstration |
 |---|---|
 | Pricing, stock, order rules, country limits | Real, enforced by the server and covered by 142 integration tests |
 | Overselling | Prevented: simultaneous orders for the last unit produce exactly the available number of orders |
-| Card payment | **Stand-in.** "Test card" marks the order paid and charges nothing. It is refused when `NODE_ENV=production` |
+| Card payment | **Stand-in.** The stand-in provider page and "Test card" charge nothing. Both are refused when `NODE_ENV=production`; a real provider per country is still to be added (P5-07, P5-08) |
 | Cash on delivery | Real flow: the driver must collect the exact total |
 | Notifications (SMS, email, push) | Not built. Order status refreshes every few seconds instead |
 | Delivery areas and fees | Named areas with a fixed fee, not map zones |

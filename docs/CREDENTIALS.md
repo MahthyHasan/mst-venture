@@ -49,4 +49,4 @@ Apple Developer account, Google Play developer account, Firebase project.
 | Token signing secret (generate a new one for each environment) | `JWT_SECRET` |
 | Web addresses | `API_URL`, `NEXT_PUBLIC_API_URL`, `CORS_ORIGINS` |
 
-Payment, SMS, email, maps, storage and Sentry settings will be added to `.env.example` when each integration is built.
+Payment settings so far: `PAYMENT_PROVIDER_LK`, `PAYMENT_PROVIDER_QA`, `PAYMENT_WEBHOOK_SECRET` and `WEB_PUBLIC_URL` (see `.env.example`). A real provider's keys and webhook secret are added with its adapter (P5-07, P5-08). SMS, email, maps, storage and Sentry settings will be added to `.env.example` when each integration is built.

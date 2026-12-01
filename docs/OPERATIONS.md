@@ -58,6 +58,16 @@ Every staff action that changes orders, stock, prices or products, and every sig
 - Signed-in customers' carts are stored per country in `carts`; they hold product and quantity only, never prices.
 - `NEXT_PUBLIC_SITE_URL` must be the public address of the website (sitemap and page previews). `NEXT_PUBLIC_ANALYTICS_URL` is optional: with it, shopping events are sent there after a visitor agrees. Events hold product, order number and amounts only. Review the wording of the consent banner and the privacy policy with a lawyer before launch.
 
+## Payments
+
+- **Ways to pay** are decided by the server for each market and total: cash on delivery (can be switched off or capped under *Setup > Payment settings*), card (only where a provider is set up) and bank transfer (needs bank details). The browser never decides that an order is paid.
+- **Card providers:** `PAYMENT_PROVIDER_LK` and `PAYMENT_PROVIDER_QA` are `mock` (development; the default outside production) or `none`. Production refuses `mock`, and without a real provider cards are not offered. `PAYMENT_WEBHOOK_SECRET` signs the stand-in's reports. A real provider's address for reports is `POST /api/v1/payments/webhooks/{provider}`; the API must keep the raw body (it does).
+- **Confirmation:** only a signed report whose amount and currency match, or staff verifying a bank transfer, confirms a payment. A report that does not match is kept and the payment is flagged *Does not match* under *Payments > Bank transfers > Show every payment*; look into it before doing anything.
+- **Worker jobs (every minute):** cancel unpaid orders past their limit (after asking the provider), send approved refunds that failed earlier. **Hourly:** the daily comparison with each provider (one report per country and day). The worker must be running.
+- **Refunds** need a second person's approval and can never exceed what was paid. A refund by bank transfer or cash is approved after the money has been sent back.
+- **Bank-transfer receipts** are private: they are shown to staff with access to payments only, never as public files.
+- **Messages** are written by the worker from the outbox with retries. Until an email and SMS provider is configured they are only logged (masked recipient and subject). Arabic wording is a draft for a native speaker to review.
+
 ## Local services
 
 ```bash

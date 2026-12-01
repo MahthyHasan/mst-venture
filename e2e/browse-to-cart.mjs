@@ -342,6 +342,140 @@ async function signedIn() {
   step(`${label}: signing out clears the cart on this device`);
 }
 
+/** Orders paid by card (through the stand-in provider's page) and by bank transfer. */
+async function paying() {
+  const label = 'LK paying';
+  await viewport(1280);
+  await open('/');
+  await run('localStorage.clear(); sessionStorage.clear()');
+  await open('/shop');
+  await press('Choose destination', 'main');
+  await see('Where should we deliver?');
+  await press('LK', 'dialog[open]');
+  await press('Colombo', 'dialog[open]');
+
+  const addRice = async () => {
+    await open('/shop');
+    await until(`document.querySelectorAll('h3 a').length > 0`, 'products');
+    await run(
+      `[...document.querySelectorAll('h3 a')].find((a) => a.innerText.includes('Samba rice')).click()`,
+    );
+    await until(
+      `location.pathname.startsWith('/product/')`,
+      'the product page',
+    );
+    await press('Add to Cart', 'main');
+    await see('Added.');
+  };
+  const field = async (text, value) => {
+    await until(
+      `[...document.querySelectorAll('label')].some((l) => l.innerText.trim().startsWith(${JSON.stringify(text)}))`,
+      text,
+    );
+    await run(
+      `(() => { const l = [...document.querySelectorAll('label')].find((e) => e.innerText.trim().startsWith(${JSON.stringify(text)})); const i = document.getElementById(l.htmlFor); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ${JSON.stringify(value)}); i.dispatchEvent(new Event('input', { bubbles: true })); })()`,
+    );
+  };
+  const chooseWay = async (title) => {
+    await until(
+      `[...document.querySelectorAll('input[name=payment]')].length > 1`,
+      'payment choices',
+    );
+    await until(
+      `Boolean([...document.querySelectorAll('label')].find((l) => l.innerText.trim().startsWith(${JSON.stringify(title)}) && l.querySelector('input:not([disabled])')))`,
+      `${title} is offered`,
+    );
+    await run(
+      `[...document.querySelectorAll('label')].find((l) => l.innerText.trim().startsWith(${JSON.stringify(title)})).querySelector('input').click()`,
+    );
+  };
+  const checkout = async () => {
+    await open('/checkout');
+    await until(
+      `document.body.innerText.includes('Delivery details') || document.body.innerText.includes('Sign in or create')`,
+      'checkout',
+    );
+    if (await run(`document.body.innerText.includes('Sign in or create')`)) {
+      await press('Demo buyer');
+      await see('Delivery details');
+    }
+    await field('Recipient name', 'Amma Perera');
+    await field('Recipient phone', '+94771234567');
+    await field('Street address', '12 Temple Road');
+  };
+
+  // Sign in first, so the cart is kept for the buyer.
+  await run(`document.querySelector('[aria-label="Sign in"]').click()`);
+  await press('Demo buyer', 'dialog[open]');
+  await until(
+    `Boolean(document.querySelector('[aria-label^="Account of"]'))`,
+    'signed in',
+  );
+
+  // Card: the provider's page, then the order reads its state from the server.
+  await addRice();
+  await checkout();
+  await chooseWay('Card');
+  await press('Place order and pay');
+  await until(
+    `location.pathname.startsWith('/pay/mock/')`,
+    "the provider's page",
+  );
+  await see('Pay successfully');
+  await press('Pay successfully');
+  await until(
+    `location.pathname.startsWith('/order-success/')`,
+    'back at the shop',
+  );
+  await see('Thank you, your order is placed');
+  step(`${label}: a card payment is confirmed by the server`);
+
+  // Card, failing: the order waits and can be paid again.
+  await addRice();
+  await checkout();
+  await chooseWay('Card');
+  await press('Place order and pay');
+  await until(
+    `location.pathname.startsWith('/pay/mock/')`,
+    "the provider's page",
+  );
+  await press('Make the payment fail');
+  await until(
+    `location.pathname.startsWith('/order-success/')`,
+    'back at the shop',
+  );
+  await see('waiting for payment');
+  await see('The payment did not go through');
+  await press('Try again', 'main');
+  await until(
+    `location.pathname.startsWith('/pay/mock/')`,
+    'a new payment page',
+  );
+  await press('Pay successfully');
+  await see('Thank you, your order is placed');
+  step(`${label}: a failed card payment can be tried again`);
+
+  // Bank transfer: instructions, and the order waits for staff.
+  await addRice();
+  await checkout();
+  await chooseWay('Bank transfer');
+  await press('Place order');
+  await until(
+    `location.pathname.startsWith('/order-success/')`,
+    'the order page',
+  );
+  await see('Send the bank transfer');
+  await see('BT-LK-');
+  await see('waiting for payment');
+  step(`${label}: a bank transfer shows where to pay and waits for staff`);
+
+  // The buyer cannot confirm it by coming back.
+  await send('Page.reload');
+  await wait(1000);
+  await see('waiting for payment');
+  step(`${label}: reloading the page does not confirm a payment`);
+}
+
 let failure;
 try {
   for (const market of MARKETS) {
@@ -350,6 +484,7 @@ try {
     }
   }
   await signedIn();
+  await paying();
   if (problems.length)
     throw new Error(`The page threw errors:\n${problems.join('\n')}`);
 } catch (error) {
