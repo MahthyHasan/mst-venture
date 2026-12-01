@@ -32,6 +32,7 @@ export const moneyInput = (amount: number) =>
   `${Math.trunc(amount / MINOR_PER_MAJOR)}.${String(amount % MINOR_PER_MAJOR).padStart(2, '0')}`;
 
 export const statusLabels: Record<OrderStatus, string> = {
+  pending_payment: 'Waiting for payment',
   confirmed: 'Order confirmed',
   picking: 'Being picked',
   packed: 'Packed',

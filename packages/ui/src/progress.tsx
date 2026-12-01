@@ -10,6 +10,7 @@ const STEPS = [
 ] as const;
 
 const stepOf: Record<OrderStatus, number> = {
+  pending_payment: -2,
   confirmed: 0,
   picking: 1,
   packed: 1,
@@ -23,6 +24,14 @@ const stepOf: Record<OrderStatus, number> = {
 /** Where an order is, from the buyer's point of view. */
 export function OrderProgress({ status }: { status: OrderStatus }) {
   const current = stepOf[status];
+
+  if (current === -2) {
+    return (
+      <p className="rounded-lg bg-warning-soft px-3 py-2 text-sm font-medium text-warning">
+        Waiting for payment. The order is held for you until it is paid.
+      </p>
+    );
+  }
 
   if (current < 0) {
     return (

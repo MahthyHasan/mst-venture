@@ -18,6 +18,8 @@ import {
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { useTrackOnce } from './analytics';
+import { PaymentPanel } from './payment-panel';
 import { Page } from './parts';
 import { useStore } from './store';
 
@@ -66,13 +68,18 @@ export function OrderPanel({
   order,
   busy,
   cancel,
+  reload,
 }: {
   order: BuyerOrder;
   busy: boolean;
   cancel: () => void;
+  reload: () => void;
 }) {
   const money = (amount: number) => formatMoney(amount, order.currency);
-  const active = order.status !== 'delivered' && order.status !== 'cancelled';
+  const active =
+    order.status !== 'delivered' &&
+    order.status !== 'cancelled' &&
+    order.status !== 'pending_payment';
 
   return (
     <article className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5 shadow-sm">
@@ -89,6 +96,7 @@ export function OrderPanel({
       </header>
 
       <OrderProgress status={order.status} />
+      <PaymentPanel order={order} reload={reload} />
 
       {active ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-primary-soft p-4">
@@ -140,6 +148,16 @@ export function OrderPanel({
               <span>Total</span>
               <span>{money(order.totals.grandTotal)}</span>
             </li>
+            {order.refundedAmount > 0 ? (
+              <li className="flex justify-between gap-3 text-success">
+                <span>
+                  Refunded{order.refundStatus === 'partial' ? ' (part)' : ''}
+                </span>
+                <span>{money(order.refundedAmount)}</span>
+              </li>
+            ) : order.refundStatus === 'pending' ? (
+              <li className="text-sm text-muted">A refund is on its way.</li>
+            ) : null}
           </ul>
         </div>
         <div className="text-sm">
@@ -181,7 +199,7 @@ export function OrderPanel({
         </ol>
       </details>
 
-      {order.status === 'confirmed' ? (
+      {order.status === 'confirmed' || order.status === 'pending_payment' ? (
         <div>
           <Button variant="danger" disabled={busy} onClick={cancel}>
             Cancel order
@@ -342,6 +360,7 @@ export function OrderDetail() {
       <OrderPanel
         order={order}
         busy={action.busy}
+        reload={orders.reload}
         cancel={() =>
           void action.run(async () => {
             await client.call((api) => api.cancelOrder(order.id));
@@ -358,19 +377,53 @@ export function OrderDetail() {
   );
 }
 
-/** Shown right after an order is placed. */
+/**
+ * Where a buyer lands after placing an order or returning from a payment page.
+ * It says only what the server reports: a payment is "paid" when the server
+ * has a verified report, never because the buyer came back.
+ */
 export function OrderSuccess() {
   const { id } = useParams<{ id: string }>();
   const orders = useMyOrders();
   const order = orders.data?.orders.find((o) => o.id === id);
+  const waiting = order?.status === 'pending_payment';
+  const cancelled = order?.status === 'cancelled';
+  // One purchase event, once the money has arrived.
+  useTrackOnce(
+    order &&
+      !waiting &&
+      !cancelled &&
+      order.paymentMethod !== 'cash_on_delivery'
+      ? {
+          name: 'purchase',
+          orderNumber: order.orderNumber,
+          value: order.totals.grandTotal,
+          currency: order.currency,
+          country: order.countryCode,
+        }
+      : undefined,
+    order && !waiting ? order.id : '',
+  );
 
   return (
-    <Page crumbs={[{ label: 'Order placed' }]}>
+    <Page
+      crumbs={[{ label: waiting ? 'Waiting for payment' : 'Order placed' }]}
+    >
       <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-4 rounded-3xl border border-border p-8 text-center">
-        <span className="flex size-20 items-center justify-center rounded-full bg-primary text-accent">
-          {Icon.check({ width: 40, height: 40 })}
+        <span
+          className={`flex size-20 items-center justify-center rounded-full ${waiting ? 'bg-warning-soft text-warning' : cancelled ? 'bg-surface-muted text-muted' : 'bg-primary text-accent'}`}
+        >
+          {waiting
+            ? Icon.clock({ width: 40, height: 40 })
+            : Icon.check({ width: 40, height: 40 })}
         </span>
-        <h1 className="text-3xl font-bold">Thank you, your order is placed</h1>
+        <h1 className="text-3xl font-bold">
+          {waiting
+            ? 'Your order is waiting for payment'
+            : cancelled
+              ? 'This order was cancelled'
+              : 'Thank you, your order is placed'}
+        </h1>
         {!orders.data ? (
           orders.error ? (
             <Alert tone="error" title={orders.error} />
@@ -383,17 +436,31 @@ export function OrderSuccess() {
               Order <bdi dir="ltr">{order.orderNumber}</bdi> ·{' '}
               {formatMoney(order.totals.grandTotal, order.currency)}
             </p>
-            <div className="w-full rounded-xl bg-primary-soft p-4">
+            {waiting ? (
+              <div className="w-full text-start">
+                <PaymentPanel order={order} reload={orders.reload} />
+              </div>
+            ) : cancelled ? (
               <p className="text-sm text-muted">
-                Give this code to the driver on delivery
+                {order.paymentStatus === 'failed'
+                  ? 'The payment was not received in time, so the order was released. You have not been charged.'
+                  : order.refundStatus === 'none'
+                    ? 'Nothing was charged.'
+                    : 'Your payment is being returned to you.'}
               </p>
-              <p
-                dir="ltr"
-                className="font-mono text-3xl font-bold tracking-[0.25em]"
-              >
-                {order.deliveryCode}
-              </p>
-            </div>
+            ) : (
+              <div className="w-full rounded-xl bg-primary-soft p-4">
+                <p className="text-sm text-muted">
+                  Give this code to the driver on delivery
+                </p>
+                <p
+                  dir="ltr"
+                  className="font-mono text-3xl font-bold tracking-[0.25em]"
+                >
+                  {order.deliveryCode}
+                </p>
+              </div>
+            )}
           </>
         ) : (
           <p>We could not find this order in your account.</p>

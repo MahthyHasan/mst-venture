@@ -1,6 +1,11 @@
 'use client';
 
-import type { Coordinates, PaymentMethod, SavedAddress } from '@mst/contracts';
+import type {
+  AvailableSlot,
+  Coordinates,
+  PaymentMethod,
+  SavedAddress,
+} from '@mst/contracts';
 import {
   Alert,
   Button,
@@ -26,23 +31,39 @@ import {
 } from './address-fields';
 import { track, useTrackOnce } from './analytics';
 import { CouponBox, Totals, useQuote } from './cart';
+import { useLocale } from './i18n';
 import { PlacePicker } from './place-picker';
 import { NeedsDestination, Page } from './parts';
 import { COUNTRY_NAMES, DEMO_BUYER, imageUrl } from './shop-types';
 import { useStore } from './store';
 
-const PAYMENTS: { value: PaymentMethod; title: string; text: string }[] = [
-  {
-    value: 'cash_on_delivery',
+const PAYMENTS: Record<PaymentMethod, { title: string; text: string }> = {
+  cash_on_delivery: {
     title: 'Cash on delivery',
     text: 'The recipient pays the driver when the order arrives.',
   },
-  {
-    value: 'test_card',
+  card: {
+    title: 'Card',
+    text: 'Pay now on the payment provider’s secure page. Your card details never reach us.',
+  },
+  bank_transfer: {
+    title: 'Bank transfer',
+    text: 'We show our bank details after you order. The order is confirmed when we find the money.',
+  },
+  test_card: {
     title: 'Test card',
     text: 'Demonstration only: marks the order as paid and charges nothing.',
   },
-];
+};
+
+/** A date such as 2026-12-05 as "Sat, 5 Dec", whatever the reader's time zone. */
+const dayName = (date: string, locale: string) =>
+  new Intl.DateTimeFormat(locale === 'ar' ? 'ar-u-nu-latn' : 'en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(new Date(`${date}T00:00:00Z`));
 
 function Section({
   step,
@@ -157,6 +178,14 @@ function CheckoutForm() {
   );
 
   const [chosen, setChosen] = useState<string>();
+  // Slots exist only for a location inside a delivery zone.
+  const slots = useLoad(
+    `slots-${destination.country}-${location?.lat}-${location?.lng}`,
+    () =>
+      location
+        ? client.call((api) => api.slots(destination.country, location))
+        : Promise.resolve(undefined),
+  );
   const [form, setForm] = useState({
     name: user?.name ?? '',
     phone: destination.country === 'LK' ? '+94' : '+974',
@@ -165,10 +194,22 @@ function CheckoutForm() {
   });
   const [parts, setParts] = useState<AddressParts>(emptyParts);
   const [saveIt, setSaveIt] = useState(false);
-  const [payment, setPayment] = useState<PaymentMethod>('cash_on_delivery');
+  const [wanted, setPayment] = useState<PaymentMethod>('cash_on_delivery');
+  const [slot, setSlot] = useState<AvailableSlot>();
+  const { locale } = useLocale();
   // The same key for every attempt at this order, so it is created once.
   const [attempt] = useState(() => crypto.randomUUID());
   const action = useAction();
+  // What the server says can be used for this total; the first usable one if
+  // the choice no longer applies.
+  const methods = quote?.paymentOptions ?? [];
+  const payment: PaymentMethod =
+    methods.find((o) => o.method === wanted && o.available)?.method ??
+    methods.find((o) => o.available)?.method ??
+    wanted;
+  const chosenSlot = slots.data?.slots.find(
+    (s) => s.date === slot?.date && s.start === slot?.start,
+  );
 
   const field = (name: keyof typeof form) => ({
     value: form[name],
@@ -214,6 +255,10 @@ function CheckoutForm() {
           addressLine: addressLine(),
           ...(location && { location }),
           ...(appliedCode && { couponCode: appliedCode }),
+          ...(chosenSlot && {
+            slot: { date: chosenSlot.date, start: chosenSlot.start },
+          }),
+          locale,
           paymentMethod: payment,
           expectedTotal: quote.totals.grandTotal,
           idempotencyKey: attempt,
@@ -244,15 +289,24 @@ function CheckoutForm() {
           )
           .catch(() => undefined);
       }
-      track({
-        name: 'purchase',
-        orderNumber: order.orderNumber,
-        value: order.totals.grandTotal,
-        currency: order.currency,
-        country: order.countryCode,
-      });
+      // Money is counted when it arrives, not when it is promised.
+      if (order.status !== 'pending_payment') {
+        track({
+          name: 'purchase',
+          orderNumber: order.orderNumber,
+          value: order.totals.grandTotal,
+          currency: order.currency,
+          country: order.countryCode,
+        });
+      }
       store.setCart({});
       store.setCoupon(undefined);
+      // A card payment continues on the provider's own page; the order page
+      // then reads what happened from the server, never from the address.
+      if (order.payment?.checkoutUrl && order.payment.method === 'card') {
+        window.location.href = order.payment.checkoutUrl;
+        return;
+      }
       router.push(`/order-success/${order.id}`);
     });
   };
@@ -348,32 +402,103 @@ function CheckoutForm() {
             </label>
           ) : null}
         </Section>
-        <Section step={2} title="Payment">
+        <Section step={2} title="Delivery time">
+          {!location ? (
+            <p className="text-sm text-muted">
+              Find the location above to choose a delivery time. Without one,
+              the team arranges a time with the recipient.
+            </p>
+          ) : !slots.data ? (
+            slots.error ? (
+              <Alert tone="error" title={slots.error} />
+            ) : (
+              <Spinner label="Looking for delivery times" />
+            )
+          ) : slots.data.slots.length === 0 ? (
+            <p className="text-sm text-muted">
+              No delivery times are open for this location. The team will
+              arrange one.
+            </p>
+          ) : (
+            <div
+              role="radiogroup"
+              aria-label="Delivery time"
+              className="grid gap-2 sm:grid-cols-2"
+            >
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!chosenSlot}
+                onClick={() => setSlot(undefined)}
+                className={`rounded-xl border-2 p-3 text-start ${!chosenSlot ? 'border-primary bg-primary-soft' : 'border-border hover:border-primary/50'}`}
+              >
+                <span className="block font-semibold">As soon as possible</span>
+                <span className="block text-sm text-muted">
+                  We deliver in the next available time.
+                </span>
+              </button>
+              {slots.data.slots.slice(0, 12).map((option) => {
+                const selected =
+                  chosenSlot?.date === option.date &&
+                  chosenSlot.start === option.start;
+                return (
+                  <button
+                    key={`${option.date}-${option.start}`}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => setSlot(option)}
+                    className={`rounded-xl border-2 p-3 text-start ${selected ? 'border-primary bg-primary-soft' : 'border-border hover:border-primary/50'}`}
+                  >
+                    <span className="block font-semibold">
+                      {dayName(option.date, locale)} · {option.label}
+                    </span>
+                    <span className="block text-sm text-muted" dir="ltr">
+                      {option.start}–{option.end}
+                      {option.remaining <= 3
+                        ? ` · ${option.remaining} left`
+                        : ''}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </Section>
+        <Section step={3} title="Payment">
           <div
             role="radiogroup"
             aria-label="Payment method"
             className="grid gap-3 sm:grid-cols-2"
           >
-            {PAYMENTS.map((option) => (
+            {(methods.length > 0
+              ? methods
+              : [{ method: 'cash_on_delivery' as const, available: true }]
+            ).map((option) => (
               <label
-                key={option.value}
-                className={`flex cursor-pointer gap-3 rounded-xl border-2 p-4 ${
-                  payment === option.value
+                key={option.method}
+                className={`flex gap-3 rounded-xl border-2 p-4 ${
+                  payment === option.method
                     ? 'border-primary bg-primary-soft'
-                    : 'border-border hover:border-primary/50'
-                }`}
+                    : 'border-border'
+                } ${option.available ? 'cursor-pointer hover:border-primary/50' : 'cursor-not-allowed opacity-60'}`}
               >
                 <input
                   type="radio"
                   name="payment"
                   className="mt-1 accent-primary"
-                  checked={payment === option.value}
-                  onChange={() => setPayment(option.value)}
+                  disabled={!option.available}
+                  checked={payment === option.method}
+                  onChange={() => setPayment(option.method)}
                 />
                 <span>
-                  <span className="block font-semibold">{option.title}</span>
+                  <span className="block font-semibold">
+                    {PAYMENTS[option.method].title}
+                  </span>
                   <span className="block text-sm text-muted">
-                    {option.text}
+                    {'reason' in option && option.reason
+                      ? option.reason
+                      : PAYMENTS[option.method].text}
                   </span>
                 </span>
               </label>
@@ -445,7 +570,11 @@ function CheckoutForm() {
             form="checkout-form"
             disabled={action.busy || !quote}
           >
-            {action.busy ? 'Placing your order…' : 'Place order'}
+            {action.busy
+              ? 'Placing your order…'
+              : payment === 'card'
+                ? 'Place order and pay'
+                : 'Place order'}
           </Button>
           <ul className="flex flex-col gap-2 text-xs text-muted">
             <li className="flex items-center gap-2">

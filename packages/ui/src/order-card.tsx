@@ -5,6 +5,7 @@ import { formatMoney, formatTime, statusLabels } from './format.js';
 import { Card } from './layout.js';
 
 const tones: Record<OrderStatus, Tone> = {
+  pending_payment: 'warning',
   confirmed: 'warning',
   picking: 'warning',
   packed: 'warning',
@@ -19,11 +20,29 @@ export function StatusBadge({ status }: { status: OrderStatus }) {
   return <Badge tone={tones[status]}>{statusLabels[status]}</Badge>;
 }
 
-const payment = (order: Order) => {
-  const method =
-    order.paymentMethod === 'test_card' ? 'Test card' : 'Cash on delivery';
-  return `${method} · ${order.paymentStatus}`;
+const METHODS: Record<Order['paymentMethod'], string> = {
+  cash_on_delivery: 'Cash on delivery',
+  card: 'Card',
+  bank_transfer: 'Bank transfer',
+  test_card: 'Test card',
 };
+const PAYMENT_STATES: Record<Order['paymentStatus'], string> = {
+  unpaid: 'unpaid',
+  pending: 'waiting for payment',
+  under_review: 'being checked',
+  paid: 'paid',
+  failed: 'payment failed',
+};
+const REFUNDS: Record<Order['refundStatus'], string> = {
+  none: '',
+  pending: ' · refund on its way',
+  partial: ' · partly refunded',
+  full: ' · refunded',
+};
+
+/** How the order is paid, its payment state and any refund, in words. */
+export const payment = (order: Order) =>
+  `${METHODS[order.paymentMethod]} · ${PAYMENT_STATES[order.paymentStatus]}${REFUNDS[order.refundStatus]}`;
 
 export function OrderCard({
   order,
