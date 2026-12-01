@@ -57,6 +57,13 @@ import type {
   SupplierUpdate,
   TransferRequest,
 } from './inventory.js';
+import type {
+  CartMerge,
+  CartPut,
+  CartReviewRequest,
+  CouponInput,
+  CouponUpdate,
+} from './storefront.js';
 import { apiErrorSchema } from './errors.js';
 import { API_BASE_PATH, apiRoutes, type RouteContract } from './routes.js';
 
@@ -186,6 +193,18 @@ export function createApiClient(options: ApiClientOptions) {
     areas: (country: CountryCode) => request('areas', { params: { country } }),
     products: (country: CountryCode) =>
       request('products', { params: { country } }),
+    myCart: (country: CountryCode) =>
+      request('myCart', { params: { country } }),
+    saveCart: (country: CountryCode, body: CartPut) =>
+      request('saveCart', { params: { country }, body }),
+    mergeCart: (country: CountryCode, body: CartMerge) =>
+      request('mergeCart', { params: { country }, body }),
+    reviewCart: (country: CountryCode, body: CartReviewRequest) =>
+      request('reviewCart', { params: { country }, body }),
+    coupons: () => request('coupons'),
+    createCoupon: (body: CouponInput) => request('createCoupon', { body }),
+    updateCoupon: (id: string, body: CouponUpdate) =>
+      request('updateCoupon', { params: { id }, body }),
     quote: (country: CountryCode, body: QuoteRequest) =>
       request('quote', { params: { country }, body }),
     checkout: (body: CheckoutRequest) => request('checkout', { body }),

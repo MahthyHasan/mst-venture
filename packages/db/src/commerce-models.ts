@@ -161,8 +161,13 @@ export const orderSchema = new Schema(
       subtotal: count,
       deliveryFee: count,
       tax: { type: Number, min: 0, default: 0 },
+      /** Taken off the items by the coupon, in minor units. */
+      discount: { type: Number, min: 0, default: 0 },
       grandTotal: count,
     },
+    /** The coupon this order used, kept as it was when the order was placed. */
+    couponId: { type: Schema.Types.ObjectId },
+    couponCode: { type: String },
     history: { type: [orderEvent], required: true },
     driverUserId: { type: Schema.Types.ObjectId },
     driverName: { type: String },

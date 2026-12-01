@@ -74,6 +74,13 @@ export const quoteRequestSchema = z.strictObject({
    * country, and that zone's delivery fee applies.
    */
   location: coordinatesSchema.optional(),
+  /** A discount code. Checked on every quote and again when the order is placed. */
+  couponCode: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9][A-Z0-9-]{2,23}$/, 'That is not a valid code')
+    .optional(),
 });
 
 const lineSchema = z.object({
@@ -89,6 +96,8 @@ const lineSchema = z.object({
 });
 const totalsSchema = z.object({
   subtotal: amount,
+  /** Taken off the items by a coupon. */
+  discount: amount.default(0),
   deliveryFee: amount,
   /** Tax in the total: contained in the prices, or added on top. */
   tax: amount.default(0),
@@ -114,6 +123,13 @@ export const checkoutRequestSchema = z.strictObject({
   addressLine: z.string().trim().min(3).max(200),
   /** See `quoteRequestSchema`. */
   location: coordinatesSchema.optional(),
+  /** See `quoteRequestSchema`. */
+  couponCode: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9][A-Z0-9-]{2,23}$/, 'That is not a valid code')
+    .optional(),
   paymentMethod: paymentMethodSchema,
   /** The total the buyer saw. The order is refused if it has changed. */
   expectedTotal: amount,
@@ -138,6 +154,7 @@ export const orderSchema = z.object({
   address: z.object({ line: z.string(), areaName: z.string() }),
   lines: z.array(lineSchema),
   totals: totalsSchema,
+  couponCode: z.string().optional(),
   history: z.array(
     z.object({
       status: orderStatusSchema,

@@ -19,6 +19,11 @@ import {
   supplierSchema,
 } from './inventory-models.js';
 import {
+  cartSchema,
+  couponSchema,
+  couponUsageSchema,
+} from './storefront-models.js';
+import {
   brandSchema,
   categorySchema,
   priceChangeSchema,
@@ -143,6 +148,13 @@ export function getModels(connection: Connection) {
       outboxEventSchema,
       'outboxEvents',
     ),
+    Coupon: connection.model('Coupon', couponSchema, 'coupons'),
+    CouponUsage: connection.model(
+      'CouponUsage',
+      couponUsageSchema,
+      'couponUsages',
+    ),
+    Cart: connection.model('Cart', cartSchema, 'carts'),
     Zone: connection.model('Zone', zoneSchema, 'zones'),
     SlotBooking: connection.model(
       'SlotBooking',

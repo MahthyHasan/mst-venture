@@ -8,6 +8,7 @@ export * from './errors.js';
 export * from './geo.js';
 export * from './health.js';
 export * from './inventory.js';
+export * from './storefront.js';
 export * from './markets.js';
 export * from './openapi.js';
 export * from './roles.js';
