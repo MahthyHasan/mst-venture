@@ -1,6 +1,7 @@
 import type { CountryCode, RoleAssignment } from '@mst/contracts';
 import {
   connectDatabase,
+  DEFAULT_BATCH,
   getModels,
   resetDatabase,
   type ResetOptions,
@@ -30,6 +31,11 @@ export const DEMO_ACCOUNTS: {
     email: 'qa.ops@demo.test',
     name: 'Doha Operations',
     roles: [{ role: 'country_admin', countryCode: 'QA' }],
+  },
+  {
+    email: 'lk.warehouse@demo.test',
+    name: 'Nuwan (Warehouse, Sri Lanka)',
+    roles: [{ role: 'warehouse_staff', countryCode: 'LK' }],
   },
   {
     email: 'lk.driver@demo.test',
@@ -292,8 +298,23 @@ export async function seedDemo(
           actorUserId: admin!._id,
           reason: 'opening price',
         });
+        // All stock sits in a batch of a warehouse; this one never expires.
+        const warehouse = await models.Warehouse.findOne({
+          countryCode,
+        }).orFail();
+        const batch = await models.StockBatch.create({
+          ...shared,
+          warehouseId: warehouse._id,
+          batchNumber: DEFAULT_BATCH,
+          quantity: available,
+          reserved: 0,
+          receivedAt: new Date(),
+        });
         await models.StockMovement.create({
           ...shared,
+          warehouseId: warehouse._id,
+          batchId: batch._id,
+          kind: 'opening',
           availableChange: available,
           reservedChange: 0,
           reason: 'opening stock',

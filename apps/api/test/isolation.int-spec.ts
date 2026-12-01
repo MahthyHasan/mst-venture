@@ -244,6 +244,65 @@ describe('country and role isolation over HTTP', () => {
       ],
       ['get', `/api/v1/staff/stock/${ANY}/prices`, {}],
       ['get', '/api/v1/staff/translations', {}],
+      ['get', '/api/v1/staff/inventory/stock', {}],
+      ['get', '/api/v1/staff/inventory/adjustments', {}],
+      [
+        'post',
+        '/api/v1/staff/inventory/adjustments',
+        {
+          warehouseId: ANY,
+          productId: ANY,
+          quantityChange: 1,
+          reason: 'Nope nope',
+        },
+      ],
+      ['post', `/api/v1/staff/inventory/adjustments/${ANY}/approve`, {}],
+      ['post', `/api/v1/staff/inventory/adjustments/${ANY}/reject`, {}],
+      ['get', '/api/v1/staff/inventory/transfers', {}],
+      [
+        'post',
+        '/api/v1/staff/inventory/transfers',
+        {
+          fromWarehouseId: ANY,
+          toWarehouseId: 'b'.repeat(24),
+          lines: [{ productId: ANY, quantity: 1 }],
+        },
+      ],
+      ['post', `/api/v1/staff/inventory/transfers/${ANY}/receive`, {}],
+      ['post', `/api/v1/staff/inventory/transfers/${ANY}/cancel`, {}],
+      ['get', '/api/v1/staff/inventory/alerts', {}],
+      ['get', '/api/v1/staff/inventory/outbox', {}],
+      ['post', `/api/v1/staff/inventory/outbox/${ANY}/retry`, {}],
+      ['get', '/api/v1/staff/inventory/reconciliation', {}],
+      ['get', '/api/v1/staff/procurement/suppliers', {}],
+      [
+        'post',
+        '/api/v1/staff/procurement/suppliers',
+        { countryCode: 'LK', code: 'nope', name: 'Nope' },
+      ],
+      ['post', `/api/v1/staff/procurement/suppliers/${ANY}`, { name: 'Nope' }],
+      ['get', '/api/v1/staff/procurement/orders', {}],
+      [
+        'post',
+        '/api/v1/staff/procurement/orders',
+        {
+          supplierId: ANY,
+          warehouseId: ANY,
+          lines: [{ productId: ANY, quantity: 1, unitCost: 100 }],
+        },
+      ],
+      ['post', `/api/v1/staff/procurement/orders/${ANY}/approve`, {}],
+      ['post', `/api/v1/staff/procurement/orders/${ANY}/cancel`, {}],
+      [
+        'post',
+        `/api/v1/staff/procurement/orders/${ANY}/receipts`,
+        {
+          lines: [
+            { productId: ANY, accepted: 1, rejected: 0, batchNumber: 'X-1' },
+          ],
+        },
+      ],
+      ['get', `/api/v1/staff/procurement/orders/${ANY}/receipts`, {}],
       ['get', '/api/v1/driver/jobs', {}],
     ];
 

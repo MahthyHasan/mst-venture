@@ -1,5 +1,6 @@
 import { ScopedRepository, scopeFor } from '../scope/scoped-repository.js';
 import { findZone, deliveryFeeOf } from '../geo/zone.service.js';
+import { StockService } from '../inventory/stock.service.js';
 import { calculateOrder } from '../pricing/pricing.js';
 import { parseAmount } from './amount.js';
 import {
@@ -41,12 +42,17 @@ type CatalogModels = Pick<
   | 'PriceChange'
   | 'User'
   | 'Zone'
+  | 'StockBatch'
+  | 'StockHold'
+  | 'Warehouse'
+  | 'OutboxEvent'
 >;
 
 /** The part of a zone that pricing needs. */
 interface ZoneHit {
   _id: { toString(): string };
   name: string;
+  warehouseId?: { toString(): string } | null;
   feeRule: { baseFee: number; freeOverSubtotal?: number | null };
 }
 
@@ -82,11 +88,15 @@ export const imagePath = (key: string | null | undefined) =>
   key ? `/api/v1/media/${key}` : undefined;
 
 export class CatalogService {
+  private readonly ledger: StockService;
+
   constructor(
     private readonly connection: Connection,
     private readonly models: CatalogModels,
     private readonly audit?: AuditService,
-  ) {}
+  ) {
+    this.ledger = new StockService(connection, models);
+  }
 
   /** A market that takes orders. The destination decides which one is used. */
   async openMarket(countryCode: CountryCode) {
@@ -384,7 +394,13 @@ export class CatalogService {
     return {
       market,
       area,
-      zone: zone ? { id: zone._id.toString(), name: zone.name } : undefined,
+      zone: zone
+        ? {
+            id: zone._id.toString(),
+            name: zone.name,
+            warehouseId: zone.warehouseId?.toString(),
+          }
+        : undefined,
       lines: lines.map(({ taxRule, ...line }, index) => ({
         ...line,
         tax: lineTaxes[index]!,
@@ -433,37 +449,33 @@ export class CatalogService {
     change: StockUpdateRequest,
   ): Promise<StockItem> {
     const scope = requireScope(principal.roles, 'inventory.stock.manage');
-    const { price, isAvailable, stockChange = 0, reason } = change;
+    const {
+      price,
+      isAvailable,
+      stockChange = 0,
+      reason,
+      lowStockLevel,
+    } = change;
 
     const updated = await inTransaction(this.connection, async (session) => {
-      const before = await this.models.MarketProduct.findOneAndUpdate(
-        {
-          _id: id,
-          countryCode: { $in: scope },
-          // A reduction must not take more than is free.
-          ...(stockChange < 0 && { available: { $gte: -stockChange } }),
-        },
-        {
-          ...((price !== undefined || isAvailable !== undefined) && {
-            $set: {
-              ...(price !== undefined && { price }),
-              ...(isAvailable !== undefined && { isAvailable }),
-            },
-          }),
-          $inc: { available: stockChange },
-        },
-        { session, returnDocument: 'before' },
-      ).lean();
+      const filter = { _id: id, countryCode: { $in: scope } };
+      const sets = {
+        ...(price !== undefined && { price }),
+        ...(isAvailable !== undefined && { isAvailable }),
+        ...(lowStockLevel !== undefined && { lowStockLevel }),
+      };
+      const before =
+        Object.keys(sets).length > 0
+          ? await this.models.MarketProduct.findOneAndUpdate(
+              filter,
+              { $set: sets },
+              { session, returnDocument: 'before' },
+            ).lean()
+          : await this.models.MarketProduct.findOne(filter)
+              .session(session)
+              .lean();
 
-      if (!before) {
-        const exists = await this.models.MarketProduct.exists({
-          _id: id,
-          countryCode: { $in: scope },
-        }).session(session);
-        throw exists
-          ? new DomainError('CONFLICT', 'There is not that much free stock.')
-          : new DomainError('NOT_FOUND', 'Product not found.');
-      }
+      if (!before) throw new DomainError('NOT_FOUND', 'Product not found.');
 
       const record = {
         ...before,
@@ -481,6 +493,10 @@ export class CatalogService {
         ...(stockChange !== 0 && {
           available: [before.available, record.available],
         }),
+        ...(lowStockLevel !== undefined &&
+          lowStockLevel !== (before.lowStockLevel ?? null) && {
+            lowStockLevel: [before.lowStockLevel ?? null, lowStockLevel],
+          }),
       };
       await this.audit?.record(
         {
@@ -520,19 +536,26 @@ export class CatalogService {
       }
 
       if (stockChange !== 0) {
-        await this.models.StockMovement.create(
-          [
-            {
-              organizationId: record.organizationId,
-              countryCode: record.countryCode,
-              productId: record.productId,
-              availableChange: stockChange,
-              reservedChange: 0,
-              reason: reason ?? 'adjustment',
-              actorUserId: principal.userId,
-            },
-          ],
-          { session },
+        // A gain opens or tops up the default batch; a loss takes the stock
+        // that expires first. Both are recorded in the history.
+        const warehouse = await this.ledger.defaultWarehouse(
+          record.countryCode as CountryCode,
+          session,
+        );
+        await this.ledger.adjust(
+          session,
+          {
+            warehouseId: warehouse._id,
+            productId: record.productId,
+            quantityChange: stockChange,
+          },
+          {
+            organizationId: record.organizationId,
+            countryCode: record.countryCode as CountryCode,
+            kind: 'adjustment',
+            reason: reason ?? 'adjustment',
+            actorUserId: principal.userId,
+          },
         );
       }
       return record;
@@ -607,13 +630,14 @@ export class CatalogService {
                 ...shared,
                 price: offer.price,
                 isAvailable: offer.isAvailable,
-                available: offer.stock,
+                // The opening stock is received below, so it has a batch.
+                available: 0,
                 reserved: 0,
               },
             ],
             { session },
           );
-          settings.push(setting!.toObject());
+          settings.push({ ...setting!.toObject(), available: offer.stock });
           // The first entry of the price history.
           await this.models.PriceChange.create(
             [
@@ -628,17 +652,24 @@ export class CatalogService {
             { session },
           );
           if (offer.stock > 0) {
-            await this.models.StockMovement.create(
-              [
-                {
-                  ...shared,
-                  availableChange: offer.stock,
-                  reservedChange: 0,
-                  reason: 'opening stock',
-                  actorUserId: principal.userId,
-                },
-              ],
-              { session },
+            const warehouse = await this.ledger.defaultWarehouse(
+              offer.countryCode,
+              session,
+            );
+            await this.ledger.receive(
+              session,
+              {
+                warehouseId: warehouse._id,
+                productId: product!._id,
+                quantity: offer.stock,
+              },
+              {
+                organizationId,
+                countryCode: offer.countryCode,
+                kind: 'opening',
+                reason: 'opening stock',
+                actorUserId: principal.userId,
+              },
             );
           }
         }
@@ -702,7 +733,7 @@ export class CatalogService {
               ...shared,
               price: offer.price,
               isAvailable: offer.isAvailable,
-              available: offer.stock,
+              available: 0,
               reserved: 0,
             },
           ],
@@ -721,17 +752,24 @@ export class CatalogService {
           { session },
         );
         if (offer.stock > 0) {
-          await this.models.StockMovement.create(
-            [
-              {
-                ...shared,
-                availableChange: offer.stock,
-                reservedChange: 0,
-                reason: 'opening stock',
-                actorUserId: principal.userId,
-              },
-            ],
-            { session },
+          const warehouse = await this.ledger.defaultWarehouse(
+            offer.countryCode,
+            session,
+          );
+          await this.ledger.receive(
+            session,
+            {
+              warehouseId: warehouse._id,
+              productId: product._id,
+              quantity: offer.stock,
+            },
+            {
+              organizationId: product.organizationId,
+              countryCode: offer.countryCode,
+              kind: 'opening',
+              reason: 'opening stock',
+              actorUserId: principal.userId,
+            },
           );
         }
         await this.audit?.record(
@@ -747,7 +785,7 @@ export class CatalogService {
           },
           session,
         );
-        return created!.toObject();
+        return { ...created!.toObject(), available: offer.stock };
       });
       return { items: await this.stockItems([setting]) };
     } catch (error) {

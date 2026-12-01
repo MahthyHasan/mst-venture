@@ -17,13 +17,23 @@ import { DomainError } from '../errors.js';
 import { inTransaction } from '../transaction.js';
 import type { AuditService } from '../audit/audit.service.js';
 import { countriesFor, requireScope } from '../identity/permissions.js';
+import { StockService } from '../inventory/stock.service.js';
+import { addEvent } from '../inventory/outbox.service.js';
 import { ScopedRepository, scopeFor } from '../scope/scoped-repository.js';
 import { toRoles, type Principal } from '../identity/session.service.js';
 import type { CatalogService } from './catalog.service.js';
 
 type OrderModels = Pick<
   Models,
-  'Order' | 'Counter' | 'MarketProduct' | 'StockMovement' | 'User'
+  | 'Order'
+  | 'Counter'
+  | 'MarketProduct'
+  | 'StockMovement'
+  | 'User'
+  | 'StockBatch'
+  | 'StockHold'
+  | 'Warehouse'
+  | 'OutboxEvent'
 >;
 
 /** The only changes of status that are allowed. */
@@ -99,6 +109,8 @@ const toBuyerOrder = (record: OrderDocument): BuyerOrder => ({
 });
 
 export class OrderService {
+  private readonly stock: StockService;
+
   constructor(
     private readonly connection: Connection,
     private readonly models: OrderModels,
@@ -106,7 +118,9 @@ export class OrderService {
     private readonly audit: AuditService,
     private readonly options: { allowTestPayments: boolean },
     private readonly now: () => Date = () => new Date(),
-  ) {}
+  ) {
+    this.stock = new StockService(connection, models, now);
+  }
 
   /**
    * Places an order: prices it on the server, then reserves stock and creates
@@ -187,36 +201,56 @@ export class OrderService {
         );
 
         for (const line of lines) {
-          // Succeeds only while enough stock is free, so the last unit
-          // cannot be sold twice.
-          const reserved = await this.models.MarketProduct.updateOne(
-            {
-              _id: line.marketProductId,
-              countryCode: input.countryCode,
-              isAvailable: true,
-              price: line.unitPrice,
-              available: { $gte: line.quantity },
-            },
-            {
-              $inc: { available: -line.quantity, reserved: line.quantity },
-            },
-            { session },
-          );
-          if (reserved.modifiedCount !== 1) {
+          // The price and the offer must still be what the buyer was shown.
+          const current = await this.models.MarketProduct.exists({
+            _id: line.marketProductId,
+            countryCode: input.countryCode,
+            isAvailable: true,
+            price: line.unitPrice,
+          }).session(session);
+          if (!current) {
             throw new DomainError(
               'CONFLICT',
               `${line.name} is no longer available in that quantity.`,
             );
           }
         }
-        await this.recordMovements(
-          created!,
-          principal.userId,
-          'order reserved',
-          -1,
-          1,
+        // Takes the stock from the batches that expire first. It succeeds
+        // only while enough is free, so the last unit cannot be sold twice.
+        const warehouse = await this.warehouseFor(
+          input.countryCode,
+          zone?.warehouseId,
           session,
         );
+        const holdId = await this.stock.reserve(session, {
+          organizationId: market.organizationId,
+          countryCode: input.countryCode,
+          warehouseId: warehouse,
+          orderId: created!._id,
+          actorUserId: principal.userId,
+          lines: lines.map((line) => ({
+            productId: line.productId,
+            marketProductId: line.marketProductId,
+            quantity: line.quantity,
+            name: line.name,
+          })),
+        });
+        await this.models.Order.updateOne(
+          { _id: created!._id },
+          { $set: { stockHoldId: holdId, warehouseId: warehouse } },
+          { session },
+        );
+        await addEvent(this.models, session, {
+          organizationId: String(created!.organizationId),
+          countryCode: input.countryCode,
+          type: 'order.placed',
+          payload: {
+            orderId: String(created!._id),
+            orderNumber,
+            total: totals.grandTotal,
+          },
+          now,
+        });
         await this.audit.record(
           {
             organizationId: String(created!.organizationId),
@@ -542,34 +576,71 @@ export class OrderService {
       );
 
       if (to === 'cancelled' || to === 'delivered') {
-        // Cancelled stock becomes free again; delivered stock leaves.
-        const back = to === 'cancelled' ? 1 : 0;
-        for (const line of updated.lines) {
-          const result = await this.models.MarketProduct.updateOne(
-            { _id: line.marketProductId, reserved: { $gte: line.quantity } },
-            {
-              $inc: {
-                available: back * line.quantity,
-                reserved: -line.quantity,
-              },
-            },
-            { session },
-          );
-          if (result.modifiedCount !== 1) {
-            throw new Error(`Reserved stock is inconsistent for ${line.sku}`);
-          }
+        const reason =
+          to === 'cancelled' ? 'order cancelled' : 'order delivered';
+        if (updated.stockHoldId) {
+          // Cancelled stock becomes free again; delivered stock leaves.
+          const args = [
+            session,
+            updated.stockHoldId,
+            { actorUserId: principal.userId, reason },
+          ] as const;
+          if (to === 'cancelled') await this.stock.release(...args);
+          else await this.stock.consume(...args);
+        } else {
+          await this.settleWithoutHold(updated, to, principal.userId, session);
         }
-        await this.recordMovements(
-          updated,
-          principal.userId,
-          to === 'cancelled' ? 'order cancelled' : 'order delivered',
-          back,
-          -1,
-          session,
-        );
       }
       return updated;
     });
+  }
+
+  /** Orders placed before stock was kept in batches have no hold: totals only. */
+  private async settleWithoutHold(
+    order: OrderDocument,
+    to: 'cancelled' | 'delivered',
+    actorUserId: string,
+    session: ClientSession,
+  ) {
+    const back = to === 'cancelled' ? 1 : 0;
+    for (const line of order.lines) {
+      const result = await this.models.MarketProduct.updateOne(
+        { _id: line.marketProductId, reserved: { $gte: line.quantity } },
+        { $inc: { available: back * line.quantity, reserved: -line.quantity } },
+        { session },
+      );
+      if (result.modifiedCount !== 1) {
+        throw new Error(`Reserved stock is inconsistent for ${line.sku}`);
+      }
+    }
+    await this.recordMovements(
+      order,
+      actorUserId,
+      to === 'cancelled' ? 'order cancelled' : 'order delivered',
+      back,
+      -1,
+      session,
+    );
+  }
+
+  /** The warehouse that fills an order: the zone's, or the country's first. */
+  private async warehouseFor(
+    countryCode: CountryCode,
+    zoneWarehouseId: string | undefined,
+    session: ClientSession,
+  ) {
+    if (zoneWarehouseId) {
+      const zoneWarehouse = await this.models.Warehouse.findOne({
+        _id: zoneWarehouseId,
+        countryCode,
+        isEnabled: true,
+      })
+        .select('_id')
+        .session(session)
+        .lean();
+      if (zoneWarehouse) return zoneWarehouse._id;
+    }
+    return (await this.stock.defaultWarehouse(countryCode, session))._id;
   }
 
   private async recordMovements(

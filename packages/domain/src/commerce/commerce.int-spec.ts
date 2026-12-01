@@ -238,6 +238,10 @@ describe('orders from destination to delivery', () => {
       // Stock disappears between pricing and reserving.
       catalog.price = async (...args) => {
         const result = await price(...args);
+        await models.StockBatch.updateMany(
+          { countryCode: 'LK', productId: coconut.id },
+          { quantity: 0 },
+        );
         await models.MarketProduct.updateOne(
           { countryCode: 'LK', productId: coconut.id },
           { available: 0 },

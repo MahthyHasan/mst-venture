@@ -315,10 +315,11 @@ describe('categories, brands, product details, prices, tax and translations', ()
       const group = (await catalog.products('LK')).products.filter(
         (p) => p.variantGroup === 'jam',
       );
-      expect(group.map((p) => p.variantLabel).toSorted()).toEqual([
-        'Large',
-        'Small',
-      ]);
+      expect(
+        group
+          .map((p) => p.variantLabel)
+          .toSorted((a, b) => String(a).localeCompare(String(b))),
+      ).toEqual(['Large', 'Small']);
     });
 
     it('changes and clears details, and records before and after', async () => {
