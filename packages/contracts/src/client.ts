@@ -47,6 +47,16 @@ import type {
   ZoneUpdate,
 } from './geo.js';
 import type { ImportRequest, SearchQuery } from './catalog-tools.js';
+import type {
+  AdjustmentDecision,
+  AdjustmentRequest,
+  OutboxStatus,
+  PurchaseOrderInput,
+  ReceiptInput,
+  SupplierInput,
+  SupplierUpdate,
+  TransferRequest,
+} from './inventory.js';
 import { apiErrorSchema } from './errors.js';
 import { API_BASE_PATH, apiRoutes, type RouteContract } from './routes.js';
 
@@ -284,6 +294,42 @@ export function createApiClient(options: ApiClientOptions) {
       id: string,
       body: CreateProductRequest['markets'][number],
     ) => request('addMarketOffer', { params: { id }, body }),
+    inventoryStock: () => request('inventoryStock'),
+    adjustments: () => request('adjustments'),
+    requestAdjustment: (body: AdjustmentRequest) =>
+      request('requestAdjustment', { body }),
+    approveAdjustment: (id: string, body: AdjustmentDecision = {}) =>
+      request('approveAdjustment', { params: { id }, body }),
+    rejectAdjustment: (id: string, body: AdjustmentDecision = {}) =>
+      request('rejectAdjustment', { params: { id }, body }),
+    transfers: () => request('transfers'),
+    createTransfer: (body: TransferRequest) =>
+      request('createTransfer', { body }),
+    receiveTransfer: (id: string) =>
+      request('receiveTransfer', { params: { id } }),
+    cancelTransfer: (id: string) =>
+      request('cancelTransfer', { params: { id } }),
+    suppliers: () => request('suppliers'),
+    createSupplier: (body: SupplierInput) =>
+      request('createSupplier', { body }),
+    updateSupplier: (id: string, body: SupplierUpdate) =>
+      request('updateSupplier', { params: { id }, body }),
+    purchaseOrders: () => request('purchaseOrders'),
+    createPurchaseOrder: (body: PurchaseOrderInput) =>
+      request('createPurchaseOrder', { body }),
+    approvePurchaseOrder: (id: string) =>
+      request('approvePurchaseOrder', { params: { id } }),
+    cancelPurchaseOrder: (id: string) =>
+      request('cancelPurchaseOrder', { params: { id } }),
+    receiveGoods: (id: string, body: ReceiptInput) =>
+      request('receiveGoods', { params: { id }, body }),
+    goodsReceipts: (id: string) => request('goodsReceipts', { params: { id } }),
+    stockAlerts: () => request('stockAlerts'),
+    outboxEvents: (status: OutboxStatus = 'failed') =>
+      request('outboxEvents', { query: { status } }),
+    retryOutboxEvent: (id: string) =>
+      request('retryOutboxEvent', { params: { id } }),
+    reconciliation: () => request('reconciliation'),
     driverJobs: () => request('driverJobs'),
     startDelivery: (id: string) => request('startDelivery', { params: { id } }),
     completeDelivery: (id: string, body: CompleteDeliveryRequest) =>

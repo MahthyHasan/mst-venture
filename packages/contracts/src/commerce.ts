@@ -209,6 +209,8 @@ export const stockUpdateRequestSchema = z
     price: amount.min(1).optional(),
     isAvailable: z.boolean().optional(),
     stockChange: z.int().min(-100_000).max(100_000).optional(),
+    /** An alert is raised when free stock falls to this many or fewer. */
+    lowStockLevel: z.int().min(0).max(100_000).optional(),
     reason: z.string().trim().min(3).max(200).optional(),
   })
   .refine((v) => !v.stockChange || v.reason, {

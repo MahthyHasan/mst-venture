@@ -8,6 +8,17 @@ import {
 import { auditLogSchema } from './audit-model.js';
 import { slotBookingSchema, zoneSchema } from './geo-models.js';
 import {
+  goodsReceiptSchema,
+  outboxEventSchema,
+  purchaseOrderSchema,
+  stockAdjustmentSchema,
+  stockAlertSchema,
+  stockBatchSchema,
+  stockHoldSchema,
+  stockTransferSchema,
+  supplierSchema,
+} from './inventory-models.js';
+import {
   brandSchema,
   categorySchema,
   priceChangeSchema,
@@ -98,6 +109,39 @@ export function getModels(connection: Connection) {
       'PriceChange',
       priceChangeSchema,
       'priceChanges',
+    ),
+    StockBatch: connection.model(
+      'StockBatch',
+      stockBatchSchema,
+      'stockBatches',
+    ),
+    StockHold: connection.model('StockHold', stockHoldSchema, 'stockHolds'),
+    StockAdjustment: connection.model(
+      'StockAdjustment',
+      stockAdjustmentSchema,
+      'stockAdjustments',
+    ),
+    StockTransfer: connection.model(
+      'StockTransfer',
+      stockTransferSchema,
+      'stockTransfers',
+    ),
+    Supplier: connection.model('Supplier', supplierSchema, 'suppliers'),
+    PurchaseOrder: connection.model(
+      'PurchaseOrder',
+      purchaseOrderSchema,
+      'purchaseOrders',
+    ),
+    GoodsReceipt: connection.model(
+      'GoodsReceipt',
+      goodsReceiptSchema,
+      'goodsReceipts',
+    ),
+    StockAlert: connection.model('StockAlert', stockAlertSchema, 'stockAlerts'),
+    OutboxEvent: connection.model(
+      'OutboxEvent',
+      outboxEventSchema,
+      'outboxEvents',
     ),
     Zone: connection.model('Zone', zoneSchema, 'zones'),
     SlotBooking: connection.model(

@@ -53,6 +53,8 @@ export const marketProductSchema = new Schema(
     available: count,
     /** Held for orders that are not yet delivered. */
     reserved: count,
+    /** An alert is raised when the free stock falls to this many or fewer. */
+    lowStockLevel: { type: Number, min: 0 },
   },
   baseSchemaOptions,
 );
@@ -65,7 +67,29 @@ export const stockMovementSchema = new Schema(
     reservedChange: { type: Number, required: true },
     reason: text,
     orderId: { type: Schema.Types.ObjectId },
-    actorUserId: objectId,
+    /** Missing for work done by a job. */
+    actorUserId: { type: Schema.Types.ObjectId },
+    /** Where and in which batch the stock moved. */
+    warehouseId: { type: Schema.Types.ObjectId },
+    batchId: { type: Schema.Types.ObjectId },
+    kind: {
+      type: String,
+      enum: [
+        'legacy',
+        'opening',
+        'receipt',
+        'reserve',
+        'release',
+        'consume',
+        'adjustment',
+        'transfer_out',
+        'transfer_in',
+        'expiry',
+      ] as const,
+    },
+    /** The document that caused it, such as a goods receipt or a transfer. */
+    refType: { type: String },
+    refId: { type: Schema.Types.ObjectId },
   },
   baseSchemaOptions,
 );
@@ -130,6 +154,9 @@ export const orderSchema = new Schema(
       zoneName: { type: String },
     },
     lines: { type: [orderLine], required: true },
+    /** The stock set aside for this order, and where it comes from. */
+    stockHoldId: { type: Schema.Types.ObjectId },
+    warehouseId: { type: Schema.Types.ObjectId },
     totals: {
       subtotal: count,
       deliveryFee: count,
