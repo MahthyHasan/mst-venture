@@ -16,6 +16,7 @@ export type Permission =
   | 'inventory.stock.manage'
   | 'audit.log.read'
   | 'catalog.product.manage'
+  | 'catalog.taxonomy.manage'
   | 'support.message.read'
   | 'staff.member.manage'
   | 'setup.location.manage'
@@ -45,6 +46,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     ...everythingButDriving,
     'support.message.read',
     'setup.market.manage',
+    'catalog.taxonomy.manage',
   ],
   country_admin: everythingButDriving,
   order_manager: ['orders.order.read', 'orders.order.fulfil'],

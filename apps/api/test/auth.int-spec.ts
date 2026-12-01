@@ -34,7 +34,7 @@ describe('authentication over HTTP', () => {
     loadRootEnv();
     const env = parseEnv(apiEnvSchema, { ...process.env, LOG_LEVEL: 'silent' });
     uri = withDatabaseName(env.MONGODB_URI, 'mstventure_test_auth');
-    await resetDatabase(uri, 'test');
+    await resetDatabase(uri, 'test', { keepSchema: true });
     // Earlier runs may have used up the attempts in this local Redis.
     const redis = new Redis(env.REDIS_URL);
     const used = await redis.keys('rl:*');

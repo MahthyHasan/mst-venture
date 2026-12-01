@@ -43,7 +43,7 @@ describe('products and photos over HTTP', () => {
     loadRootEnv();
     const env = parseEnv(apiEnvSchema, { ...process.env, LOG_LEVEL: 'silent' });
     uri = withDatabaseName(env.MONGODB_URI, 'mstventure_test_media');
-    await seedDemo(uri, 'test');
+    await seedDemo(uri, 'test', { keepSchema: true });
     const redis = new Redis(env.REDIS_URL);
     const used = await redis.keys('rl:*');
     if (used.length > 0) await redis.del(...used);

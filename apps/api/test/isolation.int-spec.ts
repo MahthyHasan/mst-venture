@@ -67,7 +67,7 @@ describe('country and role isolation over HTTP', () => {
     loadRootEnv();
     const env = parseEnv(apiEnvSchema, { ...process.env, LOG_LEVEL: 'silent' });
     uri = withDatabaseName(env.MONGODB_URI, 'mstventure_test_isolation');
-    await seedDemo(uri, 'test');
+    await seedDemo(uri, 'test', { keepSchema: true });
     const redis = new Redis(env.REDIS_URL);
     const used = await redis.keys('rl:*');
     if (used.length > 0) await redis.del(...used);
@@ -185,6 +185,65 @@ describe('country and role isolation over HTTP', () => {
         { countryCode: 'LK', code: 'nope-wh', name: 'Nope' },
       ],
       ['post', `/api/v1/staff/setup/warehouses/${ANY}`, { name: 'Nope' }],
+      ['get', '/api/v1/staff/zones', {}],
+      [
+        'post',
+        '/api/v1/staff/zones',
+        {
+          countryCode: 'LK',
+          code: 'nope',
+          name: 'Nope',
+          polygon: {
+            type: 'Polygon',
+            coordinates: [
+              [
+                [79.8, 6.8],
+                [79.9, 6.8],
+                [79.9, 6.9],
+                [79.8, 6.8],
+              ],
+            ],
+          },
+          feeRule: { baseFee: 100 },
+        },
+      ],
+      ['post', `/api/v1/staff/zones/${ANY}`, { name: 'Nope' }],
+      ['get', '/api/v1/staff/catalog/taxonomy', {}],
+      [
+        'post',
+        '/api/v1/staff/catalog/categories',
+        { slug: 'nope', name: 'Nope' },
+      ],
+      ['post', `/api/v1/staff/catalog/categories/${ANY}`, { name: 'Nope' }],
+      ['post', '/api/v1/staff/catalog/brands', { slug: 'nope', name: 'Nope' }],
+      ['post', `/api/v1/staff/catalog/brands/${ANY}`, { name: 'Nope' }],
+      [
+        'post',
+        '/api/v1/staff/catalog/tax-categories',
+        { code: 'nope', name: 'Nope' },
+      ],
+      [
+        'post',
+        '/api/v1/staff/catalog/tax-rates',
+        {
+          taxCategoryId: ANY,
+          countryCode: 'LK',
+          rateBps: 0,
+          mode: 'inclusive',
+        },
+      ],
+      [
+        'post',
+        '/api/v1/staff/catalog/import',
+        { csv: 'sku,name,name_ar,category,unit', apply: false },
+      ],
+      [
+        'post',
+        `/api/v1/staff/products/${ANY}/markets`,
+        { countryCode: 'LK', price: 100, stock: 1, isAvailable: true },
+      ],
+      ['get', `/api/v1/staff/stock/${ANY}/prices`, {}],
+      ['get', '/api/v1/staff/translations', {}],
       ['get', '/api/v1/driver/jobs', {}],
     ];
 

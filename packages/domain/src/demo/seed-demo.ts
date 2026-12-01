@@ -1,5 +1,10 @@
 import type { CountryCode, RoleAssignment } from '@mst/contracts';
-import { getModels, resetDatabase, connectDatabase } from '@mst/db';
+import {
+  connectDatabase,
+  getModels,
+  resetDatabase,
+  type ResetOptions,
+} from '@mst/db';
 import { hashPassword } from '../identity/passwords.js';
 
 /** For local demonstrations only. */
@@ -39,6 +44,38 @@ export const DEMO_ACCOUNTS: {
 ];
 
 // Delivery fees in minor units (cents).
+// [west, south, east, north] of the demonstration delivery zones.
+const ZONE_BOXES: Record<CountryCode, [number, number, number, number]> = {
+  LK: [79.8, 6.8, 79.95, 7.0],
+  QA: [51.4, 25.2, 51.6, 25.4],
+};
+const ZONE_FEES: Record<
+  CountryCode,
+  { baseFee: number; freeOverSubtotal: number }
+> = {
+  LK: { baseFee: 35_000, freeOverSubtotal: 1_000_000 },
+  QA: { baseFee: 1_000, freeOverSubtotal: 30_000 },
+};
+const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
+const DEMO_SLOTS = [
+  {
+    label: 'Morning',
+    days: EVERY_DAY,
+    start: '09:00',
+    end: '13:00',
+    capacity: 20,
+    cutoffMinutes: 120,
+  },
+  {
+    label: 'Afternoon',
+    days: EVERY_DAY,
+    start: '14:00',
+    end: '18:00',
+    capacity: 20,
+    cutoffMinutes: 120,
+  },
+];
+
 const AREAS: Record<CountryCode, [string, string, number][]> = {
   LK: [
     ['colombo', 'Colombo', 35_000],
@@ -126,9 +163,13 @@ const PRODUCTS: [
 ];
 
 /** Erases a local project database and fills it with demonstration data. */
-export async function seedDemo(uri: string, nodeEnv: string): Promise<void> {
+export async function seedDemo(
+  uri: string,
+  nodeEnv: string,
+  options: ResetOptions = {},
+): Promise<void> {
   // Refuses anything but a local, non-production project database.
-  await resetDatabase(uri, nodeEnv);
+  await resetDatabase(uri, nodeEnv, options);
   const connection = await connectDatabase(uri);
   try {
     const models = getModels(connection);
@@ -150,13 +191,40 @@ export async function seedDemo(uri: string, nodeEnv: string): Promise<void> {
           isEnabled: true,
         },
       ]);
-      await models.Warehouse.create([
+      const [warehouse] = await models.Warehouse.create([
         {
           organizationId,
           countryCode,
           code: `${place.toLowerCase()}-warehouse`,
           name: `${place} warehouse`,
           branchId: branch!._id,
+          isEnabled: true,
+        },
+      ]);
+
+      // One delivery zone around each city, with the same fee as its area.
+      const [west, south, east, north] = ZONE_BOXES[countryCode];
+      await models.Zone.create([
+        {
+          organizationId,
+          countryCode,
+          code: place.toLowerCase(),
+          name: `${place} city`,
+          polygon: {
+            type: 'Polygon',
+            coordinates: [
+              [
+                [west, south],
+                [east, south],
+                [east, north],
+                [west, north],
+                [west, south],
+              ],
+            ],
+          },
+          warehouseId: warehouse!._id,
+          feeRule: ZONE_FEES[countryCode],
+          slots: DEMO_SLOTS,
           isEnabled: true,
         },
       ]);
@@ -185,6 +253,11 @@ export async function seedDemo(uri: string, nodeEnv: string): Promise<void> {
       );
     }
 
+    const categories = await models.Category.find({ organizationId }).lean();
+    const standardTax = await models.TaxCategory.findOne({
+      organizationId,
+      code: 'standard',
+    }).lean();
     for (const [sku, name, nameAr, category, unit, , lk, qa] of PRODUCTS) {
       const product = await models.Product.create({
         organizationId,
@@ -192,6 +265,9 @@ export async function seedDemo(uri: string, nodeEnv: string): Promise<void> {
         name,
         nameAr,
         category,
+        categoryId: categories.find((c) => c.name === category)?._id,
+        ...(standardTax && { taxCategoryId: standardTax._id }),
+        isPerishable: category === 'Fresh' || category === 'Dairy',
         unit,
       });
       for (const [countryCode, price] of [
@@ -202,12 +278,19 @@ export async function seedDemo(uri: string, nodeEnv: string): Promise<void> {
         // One product is nearly sold out, to show stock protection.
         const available = sku === 'COCONUT-1' ? 3 : 40;
         const shared = { organizationId, countryCode, productId: product._id };
-        await models.MarketProduct.create({
+        const item = await models.MarketProduct.create({
           ...shared,
           price,
           isAvailable: true,
           available,
           reserved: 0,
+        });
+        await models.PriceChange.create({
+          ...shared,
+          marketProductId: item._id,
+          price,
+          actorUserId: admin!._id,
+          reason: 'opening price',
         });
         await models.StockMovement.create({
           ...shared,

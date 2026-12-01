@@ -33,7 +33,7 @@ describe('orders from destination to delivery', () => {
   });
 
   beforeEach(async () => {
-    await seedDemo(uri, 'test');
+    await seedDemo(uri, 'test', { keepSchema: true });
     models = getModels(connection);
     audit = new AuditService(models);
     catalog = new CatalogService(connection, models, audit);
@@ -155,6 +155,7 @@ describe('orders from destination to delivery', () => {
       expect(order.totals).toEqual({
         subtotal: 330_000,
         deliveryFee: 35_000,
+        tax: 0,
         grandTotal: 365_000,
       });
       const [stored] = (await orders.mine(people.buyer!)).orders;

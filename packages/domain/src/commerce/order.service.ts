@@ -73,10 +73,12 @@ function toOrder(record: OrderDocument): Order {
       unitPrice: line.unitPrice,
       quantity: line.quantity,
       lineTotal: line.lineTotal,
+      tax: line.tax ?? 0,
     })),
     totals: {
       subtotal: o.totals!.subtotal,
       deliveryFee: o.totals!.deliveryFee,
+      tax: o.totals!.tax ?? 0,
       grandTotal: o.totals!.grandTotal,
     },
     history: o.history.map((event) => ({
@@ -128,9 +130,13 @@ export class OrderService {
       throw new DomainError('INVALID', 'Card payment is not available yet.');
     }
 
-    const { market, area, lines, totals } = await this.catalog.price(
+    const { market, area, zone, lines, totals } = await this.catalog.price(
       input.countryCode,
-      { areaCode: input.areaCode, items: input.items },
+      {
+        areaCode: input.areaCode,
+        items: input.items,
+        ...(input.location && { location: input.location }),
+      },
     );
     if (totals.grandTotal !== input.expectedTotal) {
       throw new DomainError(
@@ -163,6 +169,11 @@ export class OrderService {
                 line: input.addressLine,
                 areaCode: area.code,
                 areaName: area.name,
+                ...(input.location && {
+                  lat: input.location.lat,
+                  lng: input.location.lng,
+                }),
+                ...(zone && { zoneId: zone.id, zoneName: zone.name }),
               },
               lines,
               totals,

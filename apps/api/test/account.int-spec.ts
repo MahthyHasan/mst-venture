@@ -18,6 +18,7 @@ const address = (areaCode: string, line = '12 Temple Road') => ({
   countryCode: 'LK',
   areaCode,
   line,
+  coordinates: { lat: 6.9271, lng: 79.8612 },
   isDefault: true,
 });
 
@@ -37,7 +38,7 @@ describe('addresses, contact messages and password reset over HTTP', () => {
     loadRootEnv();
     const env = parseEnv(apiEnvSchema, { ...process.env, LOG_LEVEL: 'silent' });
     uri = withDatabaseName(env.MONGODB_URI, 'mstventure_test_account');
-    await seedDemo(uri, 'test');
+    await seedDemo(uri, 'test', { keepSchema: true });
     redis = new Redis(env.REDIS_URL);
     // Earlier runs may have used up the attempts in this local Redis.
     const used = await redis.keys('rl:*');
@@ -141,8 +142,21 @@ describe('addresses, contact messages and password reset over HTTP', () => {
       await http()
         .post('/api/v1/addresses')
         .set(as('buyer'))
-        .send({ ...address(area), countryCode: 'QA' })
+        .send({
+          ...address(area),
+          countryCode: 'QA',
+          zone: '56',
+          building: '12',
+          coordinates: { lat: 25.2854, lng: 51.531 },
+        })
+        // A well-formed Qatar address, but the area belongs to Sri Lanka.
         .expect(422);
+      await http()
+        .post('/api/v1/addresses')
+        .set(as('buyer'))
+        .send({ ...address(area), countryCode: 'QA' })
+        // A Sri Lankan pin on a Qatar address, and no Qatar zone or building.
+        .expect(400);
       await http()
         .post('/api/v1/addresses')
         .set(as('buyer'))

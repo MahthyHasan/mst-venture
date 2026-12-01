@@ -77,7 +77,7 @@ describe('staff access, two-step sign-in, verification and setup', () => {
   });
 
   beforeEach(async () => {
-    await seedDemo(uri, 'test');
+    await seedDemo(uri, 'test', { keepSchema: true });
     models = getModels(connection);
     clock = new Date();
     notifier = new MemoryNotifier();

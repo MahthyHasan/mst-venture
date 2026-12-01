@@ -86,6 +86,15 @@ export function calculateTotals(input: {
   deliveryFee: number;
   discount?: number;
 }): Totals {
+  return calculateOrder(input).totals;
+}
+
+/** Like `calculateTotals`, and also gives the tax in each line, in order. */
+export function calculateOrder(input: {
+  lines: readonly PricedLine[];
+  deliveryFee: number;
+  discount?: number;
+}): { totals: Totals; lineTaxes: number[] } {
   wholeNumber(input.deliveryFee, 'The delivery fee');
   const discount = input.discount ?? 0;
   wholeNumber(discount, 'The discount');
@@ -110,6 +119,7 @@ export function calculateTotals(input: {
   let shared = 0;
   let tax = 0;
   let addedTax = 0;
+  const lineTaxes: number[] = [];
   listed.forEach((line, index) => {
     const share =
       index === listed.length - 1
@@ -118,18 +128,25 @@ export function calculateTotals(input: {
           ? 0
           : divideRoundHalfUp(discount * line.total, subtotal);
     shared += share;
-    if (!line.tax) return;
+    if (!line.tax) {
+      lineTaxes.push(0);
+      return;
+    }
     const lineTax = taxOf(Math.max(line.total - share, 0), line.tax);
+    lineTaxes.push(lineTax);
     tax += lineTax;
     // Exclusive tax is added to the bill; inclusive tax is only reported.
     if (line.tax.mode === 'exclusive') addedTax += lineTax;
   });
 
   return {
-    subtotal,
-    discount,
-    tax,
-    deliveryFee: input.deliveryFee,
-    grandTotal: subtotal - discount + addedTax + input.deliveryFee,
+    totals: {
+      subtotal,
+      discount,
+      tax,
+      deliveryFee: input.deliveryFee,
+      grandTotal: subtotal - discount + addedTax + input.deliveryFee,
+    },
+    lineTaxes,
   };
 }

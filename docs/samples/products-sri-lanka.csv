@@ -1,0 +1,6 @@
+sku,name,name_ar,category,unit,brand,description,description_ar,country,price,stock,available
+TEA-BOP-200G,Ceylon black tea,شاي سيلاني أسود,Drinks,200 g,,Broken orange pekoe leaf tea.,شاي أسود سيلاني.,LK,640.00,60,yes
+COCONUT-OIL-500ML,Coconut oil,زيت جوز الهند,Staples,500 ml,,Cold pressed coconut oil.,زيت جوز الهند المعصور على البارد.,LK,980.00,40,yes
+KURAKKAN-FLOUR-1KG,Kurakkan flour,دقيق الكوراكان,Staples,1 kg,,Finger millet flour.,,LK,520.00,30,yes
+CURD-BUFFALO-500G,Buffalo curd,زبادي الجاموس,Dairy,500 g,,Set curd in a clay pot.,,LK,450.00,25,yes
+DISH-SOAP-750ML,Dish wash liquid,سائل غسيل الأطباق,Household,750 ml,,,,LK,380.00,50,yes

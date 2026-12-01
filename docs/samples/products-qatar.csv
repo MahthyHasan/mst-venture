@@ -1,0 +1,7 @@
+sku,name,name_ar,category,unit,brand,description,description_ar,country,price,stock,available
+DATES-AJWA-500G,Ajwa dates,تمر عجوة,Fresh,500 g,,Soft dark dates.,تمر داكن طري.,QA,38.00,40,yes
+LABAN-2L,Laban,لبن,Dairy,2 L,,Cultured buttermilk drink.,لبن رائب.,QA,9.50,60,yes
+ARABIC-COFFEE-250G,Arabic coffee,قهوة عربية,Drinks,250 g,,Light roast with cardamom.,قهوة محمصة مع الهيل.,QA,24.00,35,yes
+BASMATI-5KG,Basmati rice,أرز بسمتي,Staples,5 kg,,Aged long grain rice.,أرز طويل الحبة معتق.,QA,42.00,30,yes
+HUMMUS-400G,Hummus,حمص,Fresh,400 g,,,,QA,7.50,20,yes
+LAUNDRY-3L,Laundry liquid,سائل غسيل,Household,3 L,,,,QA,29.00,25,yes

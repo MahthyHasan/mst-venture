@@ -150,6 +150,12 @@ export class AddressService {
       countryCode: string;
       areaCode: string;
       line: string;
+      postalCode?: string | null;
+      zone?: string | null;
+      street?: string | null;
+      building?: string | null;
+      unit?: string | null;
+      coordinates?: { lat?: number | null; lng?: number | null } | null;
       instructions?: string | null;
       isDefault: boolean;
     },
@@ -164,6 +170,15 @@ export class AddressService {
       areaCode: a.areaCode,
       areaName: names.get(`${a.countryCode}:${a.areaCode}`) ?? a.areaCode,
       line: a.line,
+      ...(a.postalCode && { postalCode: a.postalCode }),
+      ...(a.zone && { zone: a.zone }),
+      ...(a.street && { street: a.street }),
+      ...(a.building && { building: a.building }),
+      ...(a.unit && { unit: a.unit }),
+      ...(a.coordinates?.lat != null &&
+        a.coordinates.lng != null && {
+          coordinates: { lat: a.coordinates.lat, lng: a.coordinates.lng },
+        }),
       instructions: a.instructions ?? undefined,
       isDefault: a.isDefault,
     };

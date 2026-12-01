@@ -31,7 +31,7 @@ describe('two-step sign-in, staff team, setup and verification over HTTP', () =>
       ADMIN_MFA_REQUIRED: 'true',
     });
     uri = withDatabaseName(env.MONGODB_URI, 'mstventure_test_staff_http');
-    await seedDemo(uri, 'test');
+    await seedDemo(uri, 'test', { keepSchema: true });
     redis = new Redis(env.REDIS_URL);
     const used = await redis.keys('rl:*');
     if (used.length > 0) await redis.del(...used);

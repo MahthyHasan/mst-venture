@@ -42,7 +42,7 @@ describe('accounts and sessions', () => {
   };
 
   beforeAll(async () => {
-    await resetDatabase(uri, 'test');
+    await resetDatabase(uri, 'test', { keepSchema: true });
     connection = await connectDatabase(uri);
     models = getModels(connection);
     sessions = new SessionService(

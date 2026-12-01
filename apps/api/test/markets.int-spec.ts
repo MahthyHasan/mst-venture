@@ -15,7 +15,7 @@ describe('markets from MongoDB', () => {
     const env = parseEnv(apiEnvSchema, { ...process.env, LOG_LEVEL: 'silent' });
     // A separate database, so tests never touch development data.
     uri = withDatabaseName(env.MONGODB_URI, 'mstventure_test_api');
-    await resetDatabase(uri, 'test');
+    await resetDatabase(uri, 'test', { keepSchema: true });
 
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule.register({ ...env, MONGODB_URI: uri })],

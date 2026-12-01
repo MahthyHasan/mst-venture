@@ -39,6 +39,7 @@ const home: AddressInput = {
   countryCode: 'LK',
   areaCode: 'colombo',
   line: '12 Temple Road',
+  coordinates: { lat: 6.9271, lng: 79.8612 },
   isDefault: false,
 };
 
@@ -53,7 +54,7 @@ describe('customer account features', () => {
   });
 
   beforeEach(async () => {
-    await seedDemo(uri, 'test');
+    await seedDemo(uri, 'test', { keepSchema: true });
     models = getModels(connection);
     clock = new Date();
     for (const user of await models.User.find().lean()) {
@@ -92,6 +93,36 @@ describe('customer account features', () => {
       expect(list.filter((a) => a.isDefault)).toHaveLength(1);
       expect(list[0]?.id).toBe(second.id);
       expect(list[0]?.areaName).toBe('Colombo');
+    });
+
+    it('keeps a Qatar national address and the location of every address', async () => {
+      const saved = await addresses.create(people.buyer!, {
+        ...home,
+        countryCode: 'QA',
+        areaCode: 'doha',
+        line: 'Building 12, Street 345, Zone 56',
+        zone: '56',
+        street: '345',
+        building: '12',
+        unit: '4B',
+        coordinates: { lat: 25.2854, lng: 51.531 },
+      });
+      const lk = await addresses.create(people.buyer!, {
+        ...home,
+        label: 'Office',
+        postalCode: '00700',
+      });
+
+      expect(saved).toMatchObject({
+        zone: '56',
+        street: '345',
+        building: '12',
+        unit: '4B',
+        coordinates: { lat: 25.2854, lng: 51.531 },
+      });
+      expect(lk.postalCode).toBe('00700');
+      const list = (await addresses.list(people.buyer!)).addresses;
+      expect(list.every((a) => a.coordinates !== undefined)).toBe(true);
     });
 
     it('lets the next address take over when the default is removed', async () => {
