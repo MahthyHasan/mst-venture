@@ -21,6 +21,7 @@ import {
 } from '@mst/ui';
 import { useState } from 'react';
 import { COUNTRY_NAMES, type Scope } from './portal-shared';
+import { ZonesSection } from './zones-section';
 
 function Markets({
   client,
@@ -375,6 +376,12 @@ export function SetupView({
         branches={setup.data.branches}
         countries={adminCountries.length > 0 ? adminCountries : countries}
         reload={setup.reload}
+      />
+      <ZonesSection
+        client={client}
+        userId={user.id}
+        countries={adminCountries.length > 0 ? adminCountries : countries}
+        warehouses={setup.data.warehouses}
       />
     </div>
   );

@@ -66,6 +66,12 @@ export function ProductView() {
   const room = Math.max(0, Math.min(product.inStock, 99) - inCart);
   const liked = store.wishlist.includes(product.id);
   const compared = store.compare.includes(product.id);
+  // Products with the same group are choices of one item, such as sizes.
+  const variants = product.variantGroup
+    ? store.products
+        .filter((p) => p.variantGroup === product.variantGroup)
+        .sort((a, b) => a.price - b.price)
+    : [];
   const related = store.products
     .filter((p) => p.category === product.category && p.id !== product.id)
     .slice(0, 4);
@@ -97,7 +103,10 @@ export function ProductView() {
 
         <div className="flex flex-col gap-5">
           <div>
-            <p className="text-sm text-muted">{product.category}</p>
+            <p className="text-sm text-muted">
+              {product.category}
+              {product.brand ? ` · ${product.brand}` : ''}
+            </p>
             <h1 className="mt-1 text-3xl font-bold tracking-tight">
               {product.name}
             </h1>
@@ -107,6 +116,31 @@ export function ProductView() {
               </bdi>
             </p>
           </div>
+
+          {product.description ? (
+            <p className="max-w-prose text-muted">{product.description}</p>
+          ) : null}
+
+          {variants.length > 1 ? (
+            <div className="flex flex-col gap-2">
+              <p className="text-sm font-medium">Choose an option</p>
+              <ul className="flex flex-wrap gap-2">
+                {variants.map((variant) => (
+                  <li key={variant.id}>
+                    <Link
+                      href={`/product/${variant.id}`}
+                      aria-current={
+                        variant.id === product.id ? 'true' : undefined
+                      }
+                      className={`inline-flex min-h-10 items-center rounded-lg border px-4 font-medium ${variant.id === product.id ? 'border-primary bg-primary text-accent' : 'border-border hover:border-primary'}`}
+                    >
+                      {variant.variantLabel}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
 
           <p className="text-3xl font-bold text-primary">
             {formatMoney(product.price, product.currency)}
@@ -123,6 +157,9 @@ export function ProductView() {
             ) : (
               <Badge tone="success">In stock: {product.inStock}</Badge>
             )}
+            {product.isPerishable ? (
+              <Badge tone="warning">Perishable</Badge>
+            ) : null}
             <span className="text-sm text-muted">SKU {product.sku}</span>
           </div>
 

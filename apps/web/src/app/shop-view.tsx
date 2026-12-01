@@ -1,6 +1,6 @@
 'use client';
 
-import { CATEGORIES, type Product } from '@mst/contracts';
+import type { Product } from '@mst/contracts';
 import { EmptyState, Icon, parseMoney } from '@mst/ui';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
@@ -97,7 +97,7 @@ export function ShopView() {
           Categories
         </h2>
         <ul className="flex flex-col">
-          {['All', ...CATEGORIES].map((name) => (
+          {['All', ...store.categoryNames].map((name) => (
             <li key={name}>
               <button
                 type="button"

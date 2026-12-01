@@ -14,6 +14,7 @@ import {
 } from '@mst/ui';
 import { useState } from 'react';
 import { ActivityView } from './activity-view';
+import { CatalogView } from './catalog-view';
 import { InviteAccept } from './invite-accept';
 import { MessagesView } from './messages-view';
 import { MfaRequired, SecurityView } from './security-view';
@@ -31,6 +32,7 @@ type Page =
   | 'products'
   | 'stock'
   | 'activity'
+  | 'catalog'
   | 'team'
   | 'setup'
   | 'messages'
@@ -42,6 +44,7 @@ const PAGES: { id: Page; label: string; icon: typeof Icon.home }[] = [
   { id: 'products', label: 'Products', icon: Icon.box },
   { id: 'stock', label: 'Prices and stock', icon: Icon.tag },
   { id: 'activity', label: 'Activity', icon: Icon.clock },
+  { id: 'catalog', label: 'Catalog', icon: Icon.tag },
   { id: 'team', label: 'Team', icon: Icon.user },
   { id: 'setup', label: 'Setup', icon: Icon.grid },
   { id: 'messages', label: 'Messages', icon: Icon.mail },
@@ -51,7 +54,7 @@ const PAGES: { id: Page; label: string; icon: typeof Icon.home }[] = [
 /** Only the group admin reads contact messages. */
 const GROUP_ONLY: Page[] = ['messages'];
 /** Group and country admins manage the team and the setup. */
-const ADMIN_ONLY: Page[] = ['team', 'setup'];
+const ADMIN_ONLY: Page[] = ['catalog', 'team', 'setup'];
 
 export function Portal() {
   const isBrowser = useIsBrowser();
@@ -247,6 +250,8 @@ function Workspace({ client, user }: { client: SessionClient; user: User }) {
           />
         ) : page === 'stock' ? (
           <StockView client={client} userId={user.id} scope={scope} />
+        ) : page === 'catalog' && admin ? (
+          <CatalogView client={client} user={user} />
         ) : page === 'team' && admin ? (
           <TeamView client={client} user={user} countries={countries} />
         ) : page === 'setup' && admin ? (

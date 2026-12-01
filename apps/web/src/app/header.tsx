@@ -1,6 +1,5 @@
 'use client';
 
-import { CATEGORIES } from '@mst/contracts';
 import { CategoryGlyph, Icon, Logo } from '@mst/ui';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -214,7 +213,7 @@ export function StoreHeader() {
               })}
             </summary>
             <div className="absolute start-0 top-full z-40 mt-2 w-64 rounded-xl border border-border bg-surface p-2 shadow-xl">
-              {CATEGORIES.map((name) => (
+              {store.categoryNames.map((name) => (
                 <Link
                   key={name}
                   href={`/shop?category=${encodeURIComponent(name)}`}

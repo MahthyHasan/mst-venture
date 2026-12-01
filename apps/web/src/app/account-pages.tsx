@@ -4,6 +4,7 @@ import {
   ADDRESS_LABELS,
   MAX_ADDRESSES,
   type AddressInput,
+  type Coordinates,
   type CountryCode,
   type SavedAddress,
 } from '@mst/contracts';
@@ -20,7 +21,15 @@ import {
 } from '@mst/ui';
 import Link from 'next/link';
 import { useState } from 'react';
+import {
+  composeLine,
+  CountryAddressFields,
+  emptyParts,
+  partsToInput,
+  type AddressParts,
+} from './address-fields';
 import { useMyOrders } from './orders';
+import { PlacePicker } from './place-picker';
 import { COUNTRY_NAMES } from './shop-types';
 import { useStore } from './store';
 
@@ -199,7 +208,21 @@ export function Profile() {
   );
 }
 
-const emptyForm = (country: CountryCode): AddressInput => ({
+/** The address fields that are the same in every country. */
+type BaseForm = Omit<
+  AddressInput,
+  'coordinates' | 'postalCode' | 'zone' | 'street' | 'building' | 'unit'
+>;
+
+interface Editing {
+  id?: string;
+  form: BaseForm;
+  /** The parts that differ by country. */
+  parts: AddressParts;
+  coordinates?: Coordinates;
+}
+
+const emptyForm = (country: CountryCode): BaseForm => ({
   label: 'Home',
   recipientName: '',
   recipientPhone: country === 'LK' ? '+94' : '+974',
@@ -215,7 +238,7 @@ export function Addresses() {
   const saved = useLoad(`addresses-${user?.id}`, () =>
     client.call((api) => api.addresses()),
   );
-  const [editing, setEditing] = useState<{ id?: string; form: AddressInput }>();
+  const [editing, setEditing] = useState<Editing>();
   const action = useAction();
 
   const country = editing?.form.countryCode ?? destination?.country ?? 'LK';
@@ -244,6 +267,14 @@ export function Addresses() {
               instructions: address.instructions ?? '',
               isDefault: address.isDefault,
             },
+            parts: {
+              postalCode: address.postalCode ?? '',
+              zone: address.zone ?? '',
+              street: address.street ?? '',
+              building: address.building ?? '',
+              unit: address.unit ?? '',
+            },
+            coordinates: address.coordinates,
           }
         : {
             form: {
@@ -252,15 +283,14 @@ export function Addresses() {
               areaCode: destination?.area ?? '',
               isDefault: list.length === 0,
             },
+            parts: emptyParts,
           },
     );
 
   if (editing) {
-    const { form } = editing;
-    const change = <K extends keyof AddressInput>(
-      key: K,
-      value: AddressInput[K],
-    ) => setEditing({ ...editing, form: { ...form, [key]: value } });
+    const { form, parts, coordinates } = editing;
+    const change = <K extends keyof BaseForm>(key: K, value: BaseForm[K]) =>
+      setEditing({ ...editing, form: { ...form, [key]: value } });
     return (
       <form
         className="flex max-w-xl flex-col gap-4 rounded-2xl border border-border p-5"
@@ -268,8 +298,14 @@ export function Addresses() {
           event.preventDefault();
           void action
             .run(async () => {
-              const body = {
+              if (!coordinates) {
+                throw new Error('Choose the location of the address.');
+              }
+              const body: AddressInput = {
                 ...form,
+                ...partsToInput(form.countryCode, parts),
+                line: form.line.trim() || composeLine(form.countryCode, parts),
+                coordinates,
                 instructions: form.instructions || undefined,
               };
               await client.call((api) =>
@@ -321,6 +357,7 @@ export function Addresses() {
           <select
             value={form.countryCode}
             onChange={(e) =>
+              // The location and the parts of an address belong to a country.
               setEditing({
                 ...editing,
                 form: {
@@ -328,6 +365,8 @@ export function Addresses() {
                   countryCode: e.target.value as CountryCode,
                   areaCode: '',
                 },
+                parts: emptyParts,
+                coordinates: undefined,
               })
             }
             className="min-h-11 rounded-xl border border-border bg-surface px-3 text-base"
@@ -355,11 +394,33 @@ export function Addresses() {
             ))}
           </select>
         </label>
+        <CountryAddressFields
+          country={form.countryCode}
+          parts={parts}
+          onChange={(next) => setEditing({ ...editing, parts: next })}
+        />
         <TextField
-          label="Street address"
-          required
+          label={
+            form.countryCode === 'QA'
+              ? 'Address details (optional)'
+              : 'Street address'
+          }
+          required={form.countryCode === 'LK'}
+          hint={
+            form.countryCode === 'QA'
+              ? 'Landmark or directions. The zone and building above are used if this is empty.'
+              : undefined
+          }
           value={form.line}
           onChange={(e) => change('line', e.target.value)}
+        />
+        <PlacePicker
+          // A new search when the country changes.
+          key={form.countryCode}
+          client={client}
+          country={form.countryCode}
+          value={coordinates}
+          onChange={(point) => setEditing({ ...editing, coordinates: point })}
         />
         <TextField
           label="Delivery instructions (optional)"
@@ -416,6 +477,13 @@ export function Addresses() {
                 {address.line}, {address.areaName},{' '}
                 {COUNTRY_NAMES[address.countryCode]}
               </p>
+              {address.coordinates ? (
+                <p className="text-sm text-muted">Location saved</p>
+              ) : (
+                <p className="text-sm text-warning">
+                  No location yet. Edit this address to add one.
+                </p>
+              )}
               {address.instructions ? (
                 <p className="text-sm text-muted">{address.instructions}</p>
               ) : null}

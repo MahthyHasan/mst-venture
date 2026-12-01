@@ -20,6 +20,7 @@ export default function HomePage() {
   const {
     ready,
     areaName,
+    categoryNames,
     products,
     productsLoaded,
     productsError,
@@ -35,6 +36,7 @@ export default function HomePage() {
       </div>
 
       <CategoryTiles
+        names={categoryNames}
         onPick={(name) =>
           router.push(`/shop?category=${encodeURIComponent(name)}`)
         }

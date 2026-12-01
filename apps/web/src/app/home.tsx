@@ -1,6 +1,6 @@
 'use client';
 
-import { CATEGORIES, type CountryCode } from '@mst/contracts';
+import type { CountryCode } from '@mst/contracts';
 import { Button, CategoryGlyph, Icon } from '@mst/ui';
 import { BagArt, grain, PouchArt, RoundBadge } from './art';
 import { COUNTRY_NAMES } from './shop-types';
@@ -114,8 +114,10 @@ const tileColors: Record<string, string> = {
 };
 
 export function CategoryTiles({
+  names,
   onPick,
 }: {
+  names: string[];
   onPick: (category: string) => void;
 }) {
   return (
@@ -128,7 +130,7 @@ export function CategoryTiles({
         />
       </div>
       <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-        {CATEGORIES.map((name) => (
+        {names.map((name) => (
           <li key={name}>
             <button
               type="button"
@@ -136,7 +138,7 @@ export function CategoryTiles({
               className="group flex w-full flex-col items-center gap-3 text-center"
             >
               <span
-                className={`flex aspect-[5/4] w-full items-center justify-center rounded-2xl ${tileColors[name]} transition group-hover:-translate-y-1`}
+                className={`flex aspect-[5/4] w-full items-center justify-center rounded-2xl ${tileColors[name] ?? 'bg-[#e4eef0]'} transition group-hover:-translate-y-1`}
               >
                 <CategoryGlyph
                   category={name}

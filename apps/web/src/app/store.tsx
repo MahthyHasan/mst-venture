@@ -45,6 +45,8 @@ export interface StoreValue {
   setCart: SetCart;
   cartCount: number;
   /** Products sold at the chosen destination. */
+  /** Names of the categories this destination sells from, in order. */
+  categoryNames: string[];
   products: Product[];
   productsLoaded: boolean;
   productsError: string | undefined;
@@ -67,6 +69,15 @@ export function useStore(): StoreValue {
 }
 
 export const MAX_COMPARE = 4;
+
+/** Shown until the categories of a destination have loaded. */
+export const STARTER_CATEGORIES = [
+  'Staples',
+  'Dairy',
+  'Fresh',
+  'Drinks',
+  'Household',
+];
 
 /** Everything the shop pages share: who is signed in, where to, the cart. */
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -92,6 +103,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     async () =>
       country && ready ? client.api.products(country) : { products: [] },
     10_000,
+  );
+
+  const categories = useLoad(`categories-${country}-${ready}`, async () =>
+    country && ready ? client.api.categories(country) : { categories: [] },
   );
 
   const cart = (country && carts?.[country]) || {};
@@ -135,6 +150,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       cart,
       setCart,
       cartCount: Object.values(cart).reduce((sum, n) => sum + n, 0),
+      categoryNames:
+        categories.data && categories.data.categories.length > 0
+          ? categories.data.categories.map((c) => c.name)
+          : STARTER_CATEGORIES,
       products: products.data?.products ?? [],
       productsLoaded: Boolean(products.data),
       productsError: products.error,
@@ -164,6 +183,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       carts,
       products.data,
       products.error,
+      categories.data,
       wished,
       compared,
       search,

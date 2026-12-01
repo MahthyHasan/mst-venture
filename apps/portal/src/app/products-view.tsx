@@ -1,10 +1,10 @@
 'use client';
 
 import {
-  CATEGORIES,
   type CountryCode,
   type CurrencyCode,
   type StockItem,
+  type Taxonomy,
 } from '@mst/contracts';
 import {
   Alert,
@@ -23,6 +23,17 @@ import {
   type SessionClient,
 } from '@mst/ui';
 import { useState } from 'react';
+import {
+  AddOffer,
+  categoryChoices,
+  DetailsFields,
+  detailsForCreate,
+  detailsForUpdate,
+  detailsOf,
+  emptyDetails,
+  PriceHistory,
+  type DetailsForm,
+} from './product-parts';
 import { COUNTRY_NAMES, imageUrl, type Scope } from './portal-shared';
 
 const MAX_PHOTO_BYTES = 3 * 1024 * 1024;
@@ -36,6 +47,8 @@ interface Group {
   category: string;
   unit: string;
   imagePath?: string;
+  /** Carries the shared details of the product. */
+  details: StockItem;
   markets: StockItem[];
 }
 
@@ -53,6 +66,7 @@ function group(items: StockItem[]): Group[] {
         category: item.category,
         unit: item.unit,
         imagePath: item.imagePath,
+        details: item,
         markets: [item],
       });
     }
@@ -78,9 +92,17 @@ export function ProductsView({
     () => client.call((api) => api.stock()),
     8_000,
   );
+  const taxonomy = useLoad(`taxonomy-${userId}`, () =>
+    client.call((api) => api.taxonomy()),
+  );
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Group>();
+  const [history, setHistory] = useState<StockItem>();
+  const [offering, setOffering] = useState<{
+    productId: string;
+    country: CountryCode;
+  }>();
 
   if (!stock.data) {
     return stock.error ? (
@@ -124,6 +146,11 @@ export function ProductsView({
               product={product}
               canEdit={isSuperAdmin}
               edit={() => setEditing(product)}
+              showHistory={setHistory}
+              countries={countries}
+              sellIn={(country) =>
+                setOffering({ productId: product.productId, country })
+              }
               reload={stock.reload}
             />
           </li>
@@ -139,6 +166,7 @@ export function ProductsView({
         <AddProduct
           client={client}
           countries={countries}
+          taxonomy={taxonomy.data}
           done={() => {
             setAdding(false);
             stock.reload();
@@ -156,8 +184,37 @@ export function ProductsView({
           <EditProduct
             client={client}
             product={editing}
+            taxonomy={taxonomy.data}
             done={() => {
               setEditing(undefined);
+              stock.reload();
+            }}
+          />
+        ) : null}
+      </Drawer>
+
+      <Drawer
+        open={Boolean(history)}
+        onClose={() => setHistory(undefined)}
+        title="Price history"
+        side="center"
+      >
+        {history ? <PriceHistory client={client} item={history} /> : null}
+      </Drawer>
+
+      <Drawer
+        open={Boolean(offering)}
+        onClose={() => setOffering(undefined)}
+        title="Sell in another country"
+        side="center"
+      >
+        {offering ? (
+          <AddOffer
+            client={client}
+            productId={offering.productId}
+            country={offering.country}
+            done={() => {
+              setOffering(undefined);
               stock.reload();
             }}
           />
@@ -172,12 +229,18 @@ function ProductCard({
   product,
   canEdit,
   edit,
+  showHistory,
+  countries,
+  sellIn,
   reload,
 }: {
   client: SessionClient;
   product: Group;
   canEdit: boolean;
   edit: () => void;
+  showHistory: (item: StockItem) => void;
+  countries: CountryCode[];
+  sellIn: (country: CountryCode) => void;
   reload: () => void;
 }) {
   const action = useAction();
@@ -213,6 +276,13 @@ function ProductCard({
             <Badge tone={market.isAvailable ? 'success' : 'neutral'}>
               {market.isAvailable ? 'On sale' : 'Hidden'}
             </Badge>
+            <button
+              type="button"
+              onClick={() => showHistory(market)}
+              className="text-primary underline"
+            >
+              Prices
+            </button>
           </li>
         ))}
       </ul>
@@ -254,6 +324,20 @@ function ProductCard({
             Edit details
           </Button>
         ) : null}
+        {canEdit
+          ? countries
+              .filter((c) => !product.markets.some((m) => m.countryCode === c))
+              .map((c) => (
+                <Button
+                  key={c}
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => sellIn(c)}
+                >
+                  Sell in {COUNTRY_NAMES[c]}
+                </Button>
+              ))
+          : null}
       </div>
     </div>
   );
@@ -262,19 +346,23 @@ function ProductCard({
 function AddProduct({
   client,
   countries,
+  taxonomy,
   done,
 }: {
   client: SessionClient;
   countries: CountryCode[];
+  taxonomy: Taxonomy | undefined;
   done: () => void;
 }) {
   const [form, setForm] = useState({
     sku: '',
     name: '',
     nameAr: '',
-    category: 'Staples' as (typeof CATEGORIES)[number],
+    category: '',
     unit: '',
   });
+  const [details, setDetails] = useState<DetailsForm>(emptyDetails);
+  const choices = categoryChoices(taxonomy);
   const [offers, setOffers] = useState(() =>
     Object.fromEntries(
       countries.map((c) => [
@@ -322,7 +410,14 @@ function AddProduct({
           });
         }
         void action.run(async () => {
-          await client.call((api) => api.createProduct({ ...form, markets }));
+          await client.call((api) =>
+            api.createProduct({
+              ...form,
+              category: form.category || choices[0]!,
+              ...detailsForCreate(details),
+              markets,
+            }),
+          );
           done();
         });
       }}
@@ -343,19 +438,21 @@ function AddProduct({
         Category
         <select
           className="min-h-11 rounded-xl border border-border bg-surface px-3 text-base"
-          value={form.category}
+          value={form.category || choices[0]}
           onChange={(event) =>
-            setForm({
-              ...form,
-              category: event.target.value as (typeof CATEGORIES)[number],
-            })
+            setForm({ ...form, category: event.target.value })
           }
         >
-          {CATEGORIES.map((name) => (
+          {choices.map((name) => (
             <option key={name}>{name}</option>
           ))}
         </select>
       </label>
+      <DetailsFields
+        taxonomy={taxonomy}
+        value={details}
+        onChange={setDetails}
+      />
 
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-1 text-sm font-semibold text-muted">
@@ -428,18 +525,24 @@ function AddProduct({
 function EditProduct({
   client,
   product,
+  taxonomy,
   done,
 }: {
   client: SessionClient;
   product: Group;
+  taxonomy: Taxonomy | undefined;
   done: () => void;
 }) {
   const [form, setForm] = useState({
     name: product.name,
     nameAr: product.nameAr,
-    category: product.category as (typeof CATEGORIES)[number],
+    category: product.category,
     unit: product.unit,
   });
+  const [details, setDetails] = useState<DetailsForm>(
+    detailsOf(product.details),
+  );
+  const choices = categoryChoices(taxonomy, product.category);
   const action = useAction();
   const text = (name: 'name' | 'nameAr' | 'unit') => ({
     value: form[name],
@@ -454,7 +557,10 @@ function EditProduct({
         event.preventDefault();
         void action.run(async () => {
           await client.call((api) =>
-            api.updateProduct(product.productId, form),
+            api.updateProduct(product.productId, {
+              ...form,
+              ...detailsForUpdate(details),
+            }),
           );
           done();
         });
@@ -473,17 +579,19 @@ function EditProduct({
           className="min-h-11 rounded-xl border border-border bg-surface px-3 text-base"
           value={form.category}
           onChange={(event) =>
-            setForm({
-              ...form,
-              category: event.target.value as (typeof CATEGORIES)[number],
-            })
+            setForm({ ...form, category: event.target.value })
           }
         >
-          {CATEGORIES.map((name) => (
+          {choices.map((name) => (
             <option key={name}>{name}</option>
           ))}
         </select>
       </label>
+      <DetailsFields
+        taxonomy={taxonomy}
+        value={details}
+        onChange={setDetails}
+      />
       {action.error ? <Alert tone="error" title={action.error} /> : null}
       <Button type="submit" size="lg" disabled={action.busy}>
         {action.busy ? 'Saving…' : 'Save details'}

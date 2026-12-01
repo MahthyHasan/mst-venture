@@ -1,6 +1,6 @@
 'use client';
 
-import type { Product, Quote } from '@mst/contracts';
+import type { Coordinates, Product, Quote } from '@mst/contracts';
 import {
   Alert,
   Button,
@@ -25,18 +25,23 @@ export function useQuote(
   client: SessionClient,
   destination: Destination,
   cart: Cart,
+  /** Where the order goes. A location inside a zone prices delivery by zone. */
+  location?: Coordinates,
 ) {
   const items = Object.entries(cart).map(([productId, quantity]) => ({
     productId,
     quantity,
   }));
-  const quote = useLoad(`quote-${JSON.stringify([destination, items])}`, () =>
-    items.length
-      ? client.api.quote(destination.country, {
-          areaCode: destination.area,
-          items,
-        })
-      : Promise.resolve(undefined),
+  const quote = useLoad(
+    `quote-${JSON.stringify([destination, items, location])}`,
+    () =>
+      items.length
+        ? client.api.quote(destination.country, {
+            areaCode: destination.area,
+            items,
+            ...(location && { location }),
+          })
+        : Promise.resolve(undefined),
   );
   return { items, ...quote };
 }
@@ -51,8 +56,23 @@ export function Totals({ quote }: { quote: Quote }) {
       </div>
       <div className="flex justify-between">
         <dt className="text-muted">Delivery</dt>
-        <dd>{money(quote.totals.deliveryFee)}</dd>
+        <dd>
+          {quote.totals.deliveryFee === 0
+            ? 'Free'
+            : money(quote.totals.deliveryFee)}
+        </dd>
       </div>
+      {quote.totals.tax > 0 ? (
+        <div className="flex justify-between">
+          <dt className="text-muted">
+            {quote.totals.grandTotal ===
+            quote.totals.subtotal + quote.totals.deliveryFee
+              ? 'Tax (included in the prices)'
+              : 'Tax'}
+          </dt>
+          <dd>{money(quote.totals.tax)}</dd>
+        </div>
+      ) : null}
       <div className="mt-1 flex justify-between border-t border-border pt-2 text-lg font-bold">
         <dt>Total</dt>
         <dd>{money(quote.totals.grandTotal)}</dd>

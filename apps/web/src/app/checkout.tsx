@@ -1,6 +1,6 @@
 'use client';
 
-import type { PaymentMethod, SavedAddress } from '@mst/contracts';
+import type { Coordinates, PaymentMethod, SavedAddress } from '@mst/contracts';
 import {
   Alert,
   Button,
@@ -17,7 +17,15 @@ import {
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import {
+  composeLine,
+  CountryAddressFields,
+  emptyParts,
+  partsToInput,
+  type AddressParts,
+} from './address-fields';
 import { Totals, useQuote } from './cart';
+import { PlacePicker } from './place-picker';
 import { NeedsDestination, Page } from './parts';
 import { COUNTRY_NAMES, DEMO_BUYER, imageUrl } from './shop-types';
 import { useStore } from './store';
@@ -120,7 +128,12 @@ function CheckoutForm() {
   const { client, user, cart, products } = store;
   // The parent shows this form only once there is a destination.
   const destination = store.destination!;
-  const { items, data: quote, error } = useQuote(client, destination, cart);
+  const [location, setLocation] = useState<Coordinates>();
+  const {
+    items,
+    data: quote,
+    error,
+  } = useQuote(client, destination, cart, location);
   const saved = useLoad(`addresses-${user?.id}`, () =>
     client.call((api) => api.addresses()),
   );
@@ -136,6 +149,7 @@ function CheckoutForm() {
     address: '',
     instructions: '',
   });
+  const [parts, setParts] = useState<AddressParts>(emptyParts);
   const [saveIt, setSaveIt] = useState(false);
   const [payment, setPayment] = useState<PaymentMethod>('cash_on_delivery');
   // The same key for every attempt at this order, so it is created once.
@@ -157,7 +171,18 @@ function CheckoutForm() {
       address: address.line,
       instructions: address.instructions ?? '',
     });
+    setParts({
+      postalCode: address.postalCode ?? '',
+      zone: address.zone ?? '',
+      street: address.street ?? '',
+      building: address.building ?? '',
+      unit: address.unit ?? '',
+    });
+    setLocation(address.coordinates);
   };
+  /** What the driver reads: the typed address, or one made from the parts. */
+  const addressLine = () =>
+    form.address.trim() || composeLine(destination.country, parts);
 
   const place = () => {
     if (!quote) return;
@@ -172,7 +197,8 @@ function CheckoutForm() {
             phone: form.phone,
             instructions: form.instructions || undefined,
           },
-          addressLine: form.address,
+          addressLine: addressLine(),
+          ...(location && { location }),
           paymentMethod: payment,
           expectedTotal: quote.totals.grandTotal,
           idempotencyKey: attempt,
@@ -181,10 +207,10 @@ function CheckoutForm() {
       const known = (saved.data?.addresses ?? []).some(
         (a) =>
           a.areaCode === destination.area &&
-          a.line.trim().toLowerCase() === form.address.trim().toLowerCase() &&
+          a.line.trim().toLowerCase() === addressLine().trim().toLowerCase() &&
           a.recipientPhone === form.phone,
       );
-      if (saveIt && !chosen && !known) {
+      if (saveIt && !chosen && !known && location) {
         // The order is placed either way; a failed save only means no shortcut.
         await client
           .call((api) =>
@@ -194,7 +220,9 @@ function CheckoutForm() {
               recipientPhone: form.phone,
               countryCode: destination.country,
               areaCode: destination.area,
-              line: form.address,
+              line: addressLine(),
+              ...partsToInput(destination.country, parts),
+              coordinates: location,
               instructions: form.instructions || undefined,
               isDefault: addresses.length === 0,
             }),
@@ -253,18 +281,39 @@ function CheckoutForm() {
             required
             {...field('phone')}
           />
+          <CountryAddressFields
+            country={destination.country}
+            parts={parts}
+            onChange={(next) => {
+              setChosen(undefined);
+              setParts(next);
+            }}
+          />
           <TextField
-            label="Street address"
+            label={
+              destination.country === 'QA'
+                ? 'Address details (optional)'
+                : 'Street address'
+            }
             autoComplete="street-address"
-            required
+            required={destination.country === 'LK'}
             {...field('address')}
+          />
+          <PlacePicker
+            client={client}
+            country={destination.country}
+            value={location}
+            onChange={(point) => {
+              setChosen(undefined);
+              setLocation(point);
+            }}
           />
           <TextField
             label="Delivery instructions (optional)"
             placeholder="Gate colour, landmark, best time"
             {...field('instructions')}
           />
-          {!chosen ? (
+          {!chosen && location ? (
             <label className="flex items-center gap-3 text-sm">
               <input
                 type="checkbox"
@@ -316,9 +365,18 @@ function CheckoutForm() {
           {error ? (
             <>
               <Alert tone="error" title={error} />
-              <Button variant="secondary" onClick={() => store.setCart({})}>
-                Empty the cart
-              </Button>
+              {location ? (
+                <Button
+                  variant="secondary"
+                  onClick={() => setLocation(undefined)}
+                >
+                  Remove the location
+                </Button>
+              ) : (
+                <Button variant="secondary" onClick={() => store.setCart({})}>
+                  Empty the cart
+                </Button>
+              )}
             </>
           ) : !quote ? (
             <Spinner label="Calculating the total" />
