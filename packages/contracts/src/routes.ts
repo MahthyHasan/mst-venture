@@ -1,5 +1,19 @@
 import type { z } from 'zod';
 import {
+  addressInputSchema,
+  addressListSchema,
+  addressSchema,
+  contactMessageListSchema,
+  contactRequestSchema,
+  forgotPasswordRequestSchema,
+  forgotPasswordResultSchema,
+  receivedSchema,
+  resetPasswordRequestSchema,
+  verifyResetCodeRequestSchema,
+  verifyResetCodeResultSchema,
+} from './account.js';
+import { auditListSchema } from './audit.js';
+import {
   authResultSchema,
   loginRequestSchema,
   refreshRequestSchema,
@@ -16,6 +30,7 @@ import {
   buyerOrderSchema,
   checkoutRequestSchema,
   completeDeliveryRequestSchema,
+  createProductRequestSchema,
   driverListSchema,
   failDeliveryRequestSchema,
   orderListSchema,
@@ -26,6 +41,7 @@ import {
   stockItemSchema,
   stockListSchema,
   stockUpdateRequestSchema,
+  updateProductRequestSchema,
 } from './commerce.js';
 import { healthReportSchema, liveReportSchema } from './health.js';
 import { marketListSchema } from './markets.js';
@@ -40,6 +56,8 @@ export interface RouteContract {
   /** Every route states who may call it. `bearer` needs an access token. */
   access: 'public' | 'bearer';
   body?: z.ZodType;
+  /** The body is a file in a multipart form, field name `file`. */
+  upload?: boolean;
   /** A response without a schema has no content. */
   responses: Record<number, { description: string; schema?: z.ZodType }>;
 }
@@ -272,5 +290,116 @@ export const apiRoutes = {
     access: 'bearer',
     body: failDeliveryRequestSchema,
     responses: { 200: { description: 'OK', schema: orderSchema } },
+  },
+  audit: {
+    method: 'get',
+    path: '/staff/audit',
+    summary: 'Recent activity in your countries',
+    access: 'bearer',
+    responses: { 200: { description: 'OK', schema: auditListSchema } },
+  },
+  createProduct: {
+    method: 'post',
+    path: '/staff/products',
+    summary: 'Add a new product to your countries',
+    access: 'bearer',
+    body: createProductRequestSchema,
+    responses: { 201: { description: 'OK', schema: stockListSchema } },
+  },
+  updateProduct: {
+    method: 'post',
+    path: '/staff/products/{id}',
+    summary: 'Change shared product details (group admin only)',
+    access: 'bearer',
+    body: updateProductRequestSchema,
+    responses: { 200: { description: 'OK', schema: stockListSchema } },
+  },
+  uploadProductImage: {
+    method: 'post',
+    path: '/staff/products/{id}/image',
+    summary: 'Set the photo of a product (JPEG, PNG or WebP, up to 3 MB)',
+    access: 'bearer',
+    upload: true,
+    responses: { 200: { description: 'OK', schema: stockListSchema } },
+  },
+  media: {
+    method: 'get',
+    path: '/media/{key}',
+    summary: 'A product photo',
+    access: 'public',
+    responses: { 200: { description: 'The image' } },
+  },
+  addresses: {
+    method: 'get',
+    path: '/addresses',
+    summary: 'Your saved delivery addresses',
+    access: 'bearer',
+    responses: { 200: { description: 'OK', schema: addressListSchema } },
+  },
+  createAddress: {
+    method: 'post',
+    path: '/addresses',
+    summary: 'Save a delivery address',
+    access: 'bearer',
+    body: addressInputSchema,
+    responses: { 201: { description: 'OK', schema: addressSchema } },
+  },
+  updateAddress: {
+    method: 'post',
+    path: '/addresses/{id}',
+    summary: 'Change a saved address',
+    access: 'bearer',
+    body: addressInputSchema,
+    responses: { 200: { description: 'OK', schema: addressSchema } },
+  },
+  deleteAddress: {
+    method: 'delete',
+    path: '/addresses/{id}',
+    summary: 'Remove a saved address',
+    access: 'bearer',
+    responses: { 204: { description: 'Removed' } },
+  },
+  contact: {
+    method: 'post',
+    path: '/contact',
+    summary: 'Send a message to the team',
+    access: 'public',
+    body: contactRequestSchema,
+    responses: { 201: { description: 'OK', schema: receivedSchema } },
+  },
+  messages: {
+    method: 'get',
+    path: '/staff/messages',
+    summary: 'Messages from the contact form (group admin)',
+    access: 'bearer',
+    responses: { 200: { description: 'OK', schema: contactMessageListSchema } },
+  },
+  forgotPassword: {
+    method: 'post',
+    path: '/auth/password/forgot',
+    summary: 'Send a password reset code',
+    access: 'public',
+    body: forgotPasswordRequestSchema,
+    responses: {
+      202: { description: 'OK', schema: forgotPasswordResultSchema },
+    },
+  },
+  verifyResetCode: {
+    method: 'post',
+    path: '/auth/password/verify',
+    summary: 'Check a reset code',
+    access: 'public',
+    body: verifyResetCodeRequestSchema,
+    responses: {
+      200: { description: 'OK', schema: verifyResetCodeResultSchema },
+    },
+  },
+  resetPassword: {
+    method: 'post',
+    path: '/auth/password/reset',
+    summary: 'Choose a new password',
+    access: 'public',
+    body: resetPasswordRequestSchema,
+    responses: { 204: { description: 'Password changed' } },
   },
 } as const satisfies Record<string, RouteContract>;

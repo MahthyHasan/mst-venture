@@ -19,5 +19,8 @@ const app = await NestFactory.create(AppModule.register(env), {
   bufferLogs: true,
 });
 app.useLogger(app.get(Logger));
-configureApp(app);
+configureApp(app, {
+  trustProxy: env.TRUST_PROXY,
+  production: env.NODE_ENV === 'production',
+});
 await app.listen(env.API_PORT);

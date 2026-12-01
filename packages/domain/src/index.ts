@@ -1,3 +1,7 @@
+export * from './account/address.service.js';
+export * from './account/contact.service.js';
+export * from './account/password-reset.service.js';
+export * from './audit/audit.service.js';
 export * from './commerce/catalog.service.js';
 export * from './commerce/order.service.js';
 export * from './demo/seed-demo.js';

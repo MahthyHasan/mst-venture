@@ -1,6 +1,12 @@
 import { CURRENCY_CODES } from '@mst/contracts';
 import { Schema, type Connection } from 'mongoose';
 import {
+  addressSchema,
+  contactMessageSchema,
+  passwordResetSchema,
+} from './account-models.js';
+import { auditLogSchema } from './audit-model.js';
+import {
   counterSchema,
   deliveryAreaSchema,
   marketProductSchema,
@@ -60,6 +66,18 @@ export function getModels(connection: Connection) {
     ),
     Order: connection.model('Order', orderSchema, 'orders'),
     Counter: connection.model('Counter', counterSchema, 'counters'),
+    AuditLog: connection.model('AuditLog', auditLogSchema, 'auditLogs'),
+    Address: connection.model('Address', addressSchema, 'addresses'),
+    ContactMessage: connection.model(
+      'ContactMessage',
+      contactMessageSchema,
+      'contactMessages',
+    ),
+    PasswordReset: connection.model(
+      'PasswordReset',
+      passwordResetSchema,
+      'passwordResets',
+    ),
   };
 }
 

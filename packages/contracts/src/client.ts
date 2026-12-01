@@ -1,9 +1,18 @@
 import type { z } from 'zod';
+import type {
+  AddressInput,
+  ContactRequest,
+  ForgotPasswordRequest,
+  ResetPasswordRequest,
+  VerifyResetCodeRequest,
+} from './account.js';
 import type { LoginRequest, RegisterRequest } from './auth.js';
 import type {
   AdvanceRequest,
   CheckoutRequest,
   CompleteDeliveryRequest,
+  CreateProductRequest,
+  UpdateProductRequest,
   QuoteRequest,
   StockUpdateRequest,
 } from './commerce.js';
@@ -43,7 +52,9 @@ type SuccessOf<Responses> = Responses extends {
   ? z.output<Schema>
   : Responses extends { 201: { schema: infer Schema extends z.ZodType } }
     ? z.output<Schema>
-    : void;
+    : Responses extends { 202: { schema: infer Schema extends z.ZodType } }
+      ? z.output<Schema>
+      : void;
 type ResponseOf<Name extends keyof Routes> = SuccessOf<
   Routes[Name]['responses']
 >;
@@ -54,7 +65,11 @@ export function createApiClient(options: ApiClientOptions) {
 
   async function request<Name extends keyof Routes>(
     name: Name,
-    input: { body?: unknown; params?: Record<string, string> } = {},
+    input: {
+      body?: unknown;
+      form?: FormData;
+      params?: Record<string, string>;
+    } = {},
   ): Promise<ResponseOf<Name>> {
     const route: RouteContract = apiRoutes[name];
     const path = route.path.replace(/\{(\w+)\}/g, (_, key: string) =>
@@ -72,7 +87,10 @@ export function createApiClient(options: ApiClientOptions) {
       response = await send(`${base}${API_BASE_PATH}${path}`, {
         method: route.method.toUpperCase(),
         headers,
-        body: input.body === undefined ? undefined : JSON.stringify(input.body),
+        // A form sets its own content type, including the part boundary.
+        body:
+          input.form ??
+          (input.body === undefined ? undefined : JSON.stringify(input.body)),
         cache: 'no-store',
         signal: AbortSignal.timeout(options.timeoutMs ?? 5_000),
       });
@@ -140,6 +158,29 @@ export function createApiClient(options: ApiClientOptions) {
     stock: () => request('stock'),
     updateStock: (id: string, body: StockUpdateRequest) =>
       request('updateStock', { params: { id }, body }),
+    audit: () => request('audit'),
+    addresses: () => request('addresses'),
+    createAddress: (body: AddressInput) => request('createAddress', { body }),
+    updateAddress: (id: string, body: AddressInput) =>
+      request('updateAddress', { params: { id }, body }),
+    deleteAddress: (id: string) => request('deleteAddress', { params: { id } }),
+    contact: (body: ContactRequest) => request('contact', { body }),
+    messages: () => request('messages'),
+    forgotPassword: (body: ForgotPasswordRequest) =>
+      request('forgotPassword', { body }),
+    verifyResetCode: (body: VerifyResetCodeRequest) =>
+      request('verifyResetCode', { body }),
+    resetPassword: (body: ResetPasswordRequest) =>
+      request('resetPassword', { body }),
+    createProduct: (body: CreateProductRequest) =>
+      request('createProduct', { body }),
+    updateProduct: (id: string, body: UpdateProductRequest) =>
+      request('updateProduct', { params: { id }, body }),
+    uploadProductImage: (id: string, file: Blob) => {
+      const form = new FormData();
+      form.append('file', file);
+      return request('uploadProductImage', { params: { id }, form });
+    },
     driverJobs: () => request('driverJobs'),
     startDelivery: (id: string) => request('startDelivery', { params: { id } }),
     completeDelivery: (id: string, body: CompleteDeliveryRequest) =>

@@ -14,6 +14,7 @@ const domainStatus: Record<DomainErrorCode, HttpStatus> = {
   UNAUTHENTICATED: HttpStatus.UNAUTHORIZED,
   FORBIDDEN: HttpStatus.FORBIDDEN,
   INVALID: HttpStatus.UNPROCESSABLE_ENTITY,
+  UNAVAILABLE: HttpStatus.SERVICE_UNAVAILABLE,
   CONFLICT: HttpStatus.CONFLICT,
   NOT_FOUND: HttpStatus.NOT_FOUND,
 };

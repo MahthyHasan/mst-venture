@@ -24,6 +24,7 @@ import {
   Post,
 } from '@nestjs/common';
 import { z } from 'zod';
+import { RateLimit } from '../security/rate-limit.js';
 import { CurrentPrincipal, Public } from './decorators.js';
 
 const sessionIdSchema = z.string().regex(/^[0-9a-f]{24}$/, 'Not a session ID');
@@ -40,6 +41,13 @@ export class AuthController {
 
   @Public()
   @Post('register')
+  @RateLimit({ name: 'register-ip', limit: 10, windowSeconds: 3600 })
+  @RateLimit({
+    name: 'register-account',
+    limit: 5,
+    windowSeconds: 3600,
+    by: 'identifier',
+  })
   @noStore()
   register(
     @Body({ schema: registerRequestSchema }) body: RegisterRequest,
@@ -51,6 +59,14 @@ export class AuthController {
   @Public()
   @Post('login')
   @HttpCode(HttpStatus.OK)
+  // Stops one address trying many accounts, and many addresses trying one.
+  @RateLimit({ name: 'login-ip', limit: 20, windowSeconds: 900 })
+  @RateLimit({
+    name: 'login-account',
+    limit: 8,
+    windowSeconds: 900,
+    by: 'identifier',
+  })
   @noStore()
   login(
     @Body({ schema: loginRequestSchema }) body: LoginRequest,
@@ -62,6 +78,7 @@ export class AuthController {
   @Public()
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
+  @RateLimit({ name: 'refresh-ip', limit: 60, windowSeconds: 900 })
   @noStore()
   refresh(
     @Body({ schema: refreshRequestSchema }) body: RefreshRequest,

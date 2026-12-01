@@ -13,7 +13,8 @@ export async function resetDatabase(
   const connection = await connectDatabase(uri);
   try {
     await connection.dropDatabase();
-    await migrateDatabase(uri);
+    // Just erased, so nobody else can be migrating: no lock needed.
+    await migrateDatabase(uri, { lock: false });
     await seedDatabase(connection);
   } finally {
     await connection.close();

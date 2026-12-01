@@ -30,6 +30,15 @@ export const areaSchema = z.object({
 });
 export const areaListSchema = z.object({ areas: z.array(areaSchema) });
 
+export const CATEGORIES = [
+  'Staples',
+  'Dairy',
+  'Fresh',
+  'Drinks',
+  'Household',
+] as const;
+export const categorySchema = z.enum(CATEGORIES);
+
 export const productSchema = z.object({
   id,
   sku: z.string(),
@@ -37,7 +46,8 @@ export const productSchema = z.object({
   nameAr: z.string(),
   category: z.string(),
   unit: z.string(),
-  icon: z.string(),
+  /** Path of the photo on the API, when there is one. */
+  imagePath: z.string().optional(),
   price: amount,
   currency: currencyCodeSchema,
   inStock: z.int().min(0),
@@ -160,6 +170,11 @@ export const failDeliveryRequestSchema = z.strictObject({
 export const stockItemSchema = z.object({
   /** ID of this product's settings in one market. */
   id,
+  productId: id,
+  nameAr: z.string(),
+  category: z.string(),
+  unit: z.string(),
+  imagePath: z.string().optional(),
   countryCode: countryCodeSchema,
   currency: currencyCodeSchema,
   sku: z.string(),
@@ -184,6 +199,55 @@ export const stockUpdateRequestSchema = z
 
 export type OrderStatus = z.infer<typeof orderStatusSchema>;
 export type PaymentMethod = z.infer<typeof paymentMethodSchema>;
+const skuSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(
+    /^[A-Z0-9][A-Z0-9-]{1,39}$/,
+    'Use capital letters, numbers and dashes, such as RICE-5KG',
+  );
+const nameSchema = z.string().trim().min(1).max(80);
+
+/** How one country will sell a new product. */
+export const marketOfferSchema = z.strictObject({
+  countryCode: countryCodeSchema,
+  price: amount.min(1),
+  /** Opening stock, in units. */
+  stock: z.int().min(0).max(100_000),
+  isAvailable: z.boolean(),
+});
+
+export const createProductRequestSchema = z.strictObject({
+  sku: skuSchema,
+  name: nameSchema,
+  nameAr: nameSchema,
+  category: categorySchema,
+  unit: z.string().trim().min(1).max(20),
+  markets: z
+    .array(marketOfferSchema)
+    .min(1, 'Choose at least one country')
+    .max(2)
+    .refine(
+      (offers) =>
+        new Set(offers.map((o) => o.countryCode)).size === offers.length,
+      { message: 'List each country once' },
+    ),
+});
+
+export const updateProductRequestSchema = z
+  .strictObject({
+    name: nameSchema.optional(),
+    nameAr: nameSchema.optional(),
+    category: categorySchema.optional(),
+    unit: z.string().trim().min(1).max(20).optional(),
+  })
+  .refine((changes) => Object.keys(changes).length > 0, {
+    message: 'Change at least one detail',
+  });
+
+export type CreateProductRequest = z.infer<typeof createProductRequestSchema>;
+export type UpdateProductRequest = z.infer<typeof updateProductRequestSchema>;
 export type Area = z.infer<typeof areaSchema>;
 export type AreaList = z.infer<typeof areaListSchema>;
 export type Product = z.infer<typeof productSchema>;

@@ -159,7 +159,7 @@ export async function seedDemo(uri: string, nodeEnv: string): Promise<void> {
       );
     }
 
-    for (const [sku, name, nameAr, category, unit, icon, lk, qa] of PRODUCTS) {
+    for (const [sku, name, nameAr, category, unit, , lk, qa] of PRODUCTS) {
       const product = await models.Product.create({
         organizationId,
         sku,
@@ -167,7 +167,6 @@ export async function seedDemo(uri: string, nodeEnv: string): Promise<void> {
         nameAr,
         category,
         unit,
-        icon,
       });
       for (const [countryCode, price] of [
         ['LK', lk],

@@ -3,9 +3,13 @@ import type { ApiEnv } from '@mst/config';
 import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { LoggerModule } from 'nestjs-pino';
+import { AccountModule } from './account/account.module.js';
+import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CommerceModule } from './commerce/commerce.module.js';
 import { loggerOptions } from './common/logger.js';
+import { MediaModule } from './media/media.module.js';
+import { SecurityModule } from './security/security.module.js';
 import { HealthModule } from './health/health.module.js';
 import { MarketsModule } from './markets/markets.module.js';
 import { OpenApiController } from './openapi/openapi.controller.js';
@@ -21,7 +25,21 @@ export class AppModule {
         MongooseModule.forRoot(env.MONGODB_URI, connectionOptions),
         HealthModule.register(env.REDIS_URL),
         MarketsModule,
-        AuthModule.register(env.JWT_SECRET),
+        AuditModule,
+        MediaModule.register({
+          bucket: env.S3_BUCKET,
+          region: env.S3_REGION,
+          endpoint: env.S3_ENDPOINT,
+          forcePathStyle: env.S3_FORCE_PATH_STYLE,
+          accessKeyId: env.S3_ACCESS_KEY_ID,
+          secretAccessKey: env.S3_SECRET_ACCESS_KEY,
+        }),
+        // Before sign-in, so repeated guessing is stopped first.
+        SecurityModule.register(env.REDIS_URL),
+        AuthModule.register(env.JWT_SECRET, {
+          production: env.NODE_ENV === 'production',
+        }),
+        AccountModule,
         CommerceModule.register({
           allowTestPayments: env.NODE_ENV !== 'production',
         }),

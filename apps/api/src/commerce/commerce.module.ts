@@ -1,5 +1,5 @@
 import { getModels } from '@mst/db';
-import { CatalogService, OrderService } from '@mst/domain';
+import { AuditService, CatalogService, OrderService } from '@mst/domain';
 import { DynamicModule, Module } from '@nestjs/common';
 import { getConnectionToken } from '@nestjs/mongoose';
 import type { Connection } from 'mongoose';
@@ -24,18 +24,23 @@ export class CommerceModule {
       providers: [
         {
           provide: CatalogService,
-          inject: [getConnectionToken()],
-          useFactory: (connection: Connection) =>
-            new CatalogService(connection, getModels(connection)),
+          inject: [getConnectionToken(), AuditService],
+          useFactory: (connection: Connection, audit: AuditService) =>
+            new CatalogService(connection, getModels(connection), audit),
         },
         {
           provide: OrderService,
-          inject: [getConnectionToken(), CatalogService],
-          useFactory: (connection: Connection, catalog: CatalogService) =>
+          inject: [getConnectionToken(), CatalogService, AuditService],
+          useFactory: (
+            connection: Connection,
+            catalog: CatalogService,
+            audit: AuditService,
+          ) =>
             new OrderService(
               connection,
               getModels(connection),
               catalog,
+              audit,
               options,
             ),
         },

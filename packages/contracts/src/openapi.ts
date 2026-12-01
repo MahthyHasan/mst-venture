@@ -27,6 +27,20 @@ function operation(operationId: string, route: RouteContract) {
     summary: route.summary,
     ...(route.access === 'bearer' && { security: [{ bearer: [] }] }),
     ...(parameters.length > 0 && { parameters }),
+    ...(route.upload && {
+      requestBody: {
+        required: true,
+        content: {
+          'multipart/form-data': {
+            schema: {
+              type: 'object',
+              required: ['file'],
+              properties: { file: { type: 'string', format: 'binary' } },
+            },
+          },
+        },
+      },
+    }),
     ...(route.body && {
       requestBody: {
         required: true,

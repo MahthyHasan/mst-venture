@@ -10,6 +10,7 @@ import type { Connection } from 'mongoose';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedDemo } from '../demo/seed-demo.js';
 import type { Principal } from '../identity/session.service.js';
+import { AuditService } from '../audit/audit.service.js';
 import { CatalogService } from './catalog.service.js';
 import { MAX_CODE_ATTEMPTS, OrderService } from './order.service.js';
 
@@ -24,6 +25,7 @@ describe('orders from destination to delivery', () => {
   let models: Models;
   let catalog: CatalogService;
   let orders: OrderService;
+  let audit: AuditService;
   const people: Record<string, Principal> = {};
 
   beforeAll(async () => {
@@ -33,8 +35,9 @@ describe('orders from destination to delivery', () => {
   beforeEach(async () => {
     await seedDemo(uri, 'test');
     models = getModels(connection);
-    catalog = new CatalogService(connection, models);
-    orders = new OrderService(connection, models, catalog, {
+    audit = new AuditService(models);
+    catalog = new CatalogService(connection, models, audit);
+    orders = new OrderService(connection, models, catalog, audit, {
       allowTestPayments: true,
     });
     for (const user of await models.User.find().lean()) {
@@ -224,7 +227,7 @@ describe('orders from destination to delivery', () => {
     });
 
     it('refuses the test card when it is switched off', async () => {
-      const live = new OrderService(connection, models, catalog, {
+      const live = new OrderService(connection, models, catalog, audit, {
         allowTestPayments: false,
       });
 
@@ -411,6 +414,244 @@ describe('orders from destination to delivery', () => {
           movements.reduce((s, m) => s + m.reservedChange, 0),
         ]).toEqual([item.available, item.reserved]);
       }
+    });
+  });
+
+  describe('audit log', () => {
+    const actions = async (who = 'admin') =>
+      (await audit.list(people[who]!)).entries.map((e) => e.action);
+
+    it('records each step with who did it and what changed', async () => {
+      const order = await orders.checkout(people.buyer!, await cart('LK'));
+      await orders.advance(people['lk.ops']!, order.id, 'picking');
+
+      const { entries } = await audit.list(people['lk.ops']!);
+      const step = entries.find((e) => e.action === 'order.picking')!;
+
+      expect(entries.map((e) => e.action)).toContain('order.placed');
+      expect(step).toMatchObject({
+        actorName: 'Colombo Operations',
+        countryCode: 'LK',
+        before: { status: 'confirmed' },
+        after: { status: 'picking' },
+      });
+    });
+
+    it('records stock and price changes with before and after', async () => {
+      const item = (await catalog.stock(people['lk.ops']!)).items[0]!;
+      await catalog.updateStock(people['lk.ops']!, item.id, {
+        price: item.price + 500,
+        stockChange: 5,
+        reason: 'delivery from supplier',
+      });
+
+      const entry = (await audit.list(people.admin!)).entries.find(
+        (e) => e.action === 'stock.updated',
+      )!;
+
+      expect(entry.summary).toContain('delivery from supplier');
+      expect(entry.before).toEqual({
+        price: item.price,
+        available: item.available,
+      });
+      expect(entry.after).toEqual({
+        price: item.price + 500,
+        available: item.available + 5,
+      });
+    });
+
+    it('records a wrong delivery code', async () => {
+      const order = await orders.checkout(people.buyer!, await cart('LK'));
+      await toDispatch(order.id);
+      await orders.assign(
+        people['lk.ops']!,
+        order.id,
+        people['lk.driver']!.userId,
+      );
+      await orders.startDelivery(people['lk.driver']!, order.id);
+      const wrong = order.deliveryCode === '000000' ? '000001' : '000000';
+      await orders
+        .completeDelivery(people['lk.driver']!, order.id, {
+          code: wrong,
+          cashCollected: order.totals.grandTotal,
+        })
+        .catch(() => undefined);
+
+      expect(await actions()).toContain('order.delivery_code_failed');
+      expect(await actions()).toContain('order.driver_assigned');
+    });
+
+    it('shows each country only its own activity', async () => {
+      await orders.checkout(people.buyer!, await cart('LK'));
+      await orders.checkout(people.buyer!, await cart('QA'));
+
+      const lk = (await audit.list(people['lk.ops']!)).entries;
+      const qa = (await audit.list(people['qa.ops']!)).entries;
+      const all = (await audit.list(people.admin!)).entries;
+
+      expect(new Set(lk.map((e) => e.countryCode))).toEqual(new Set(['LK']));
+      expect(new Set(qa.map((e) => e.countryCode))).toEqual(new Set(['QA']));
+      expect(new Set(all.map((e) => e.countryCode))).toEqual(
+        new Set(['LK', 'QA']),
+      );
+    });
+
+    it('is closed to customers and drivers', async () => {
+      for (const who of ['buyer', 'lk.driver']) {
+        await expect(audit.list(people[who]!)).rejects.toMatchObject({
+          code: 'FORBIDDEN',
+        });
+      }
+    });
+
+    it('never records delivery codes or card details', async () => {
+      const order = await orders.checkout(
+        people.buyer!,
+        await cart('LK', 'RICE-5KG', 1, { paymentMethod: 'test_card' }),
+      );
+      await orders.cancelOwn(people.buyer!, order.id);
+
+      const text = JSON.stringify((await audit.list(people.admin!)).entries);
+
+      expect(text).not.toContain(order.deliveryCode + '"');
+      expect(text).not.toMatch(/passwordHash|argon2|deliveryCode/);
+    });
+
+    it('cannot be changed after the fact', async () => {
+      await orders.checkout(people.buyer!, await cart('LK'));
+      const entry = await models.AuditLog.findOne().orFail();
+
+      // Edits to a recorded entry are ignored.
+      await models.AuditLog.updateOne(
+        { _id: entry._id },
+        { summary: 'edited' },
+      );
+      expect((await models.AuditLog.findById(entry._id).orFail()).summary).toBe(
+        entry.summary,
+      );
+    });
+  });
+
+  describe('product management', () => {
+    const offer = (countryCode: CountryCode, stock = 10) => ({
+      countryCode,
+      price: 12_500,
+      stock,
+      isAvailable: true,
+    });
+    const jam = (sku: string, countries: CountryCode[] = ['LK']) => ({
+      sku,
+      name: 'Wood apple jam',
+      nameAr: 'مربى',
+      category: 'Staples' as const,
+      unit: '300 g',
+      markets: countries.map((c) => offer(c)),
+    });
+
+    it('sells a new product only where it was added', async () => {
+      await catalog.createProduct(people['lk.ops']!, jam('JAM-1'));
+
+      const lk = (await catalog.products('LK')).products.map((p) => p.sku);
+      const qa = (await catalog.products('QA')).products.map((p) => p.sku);
+
+      expect(lk).toContain('JAM-1');
+      expect(qa).not.toContain('JAM-1');
+    });
+
+    it('keeps opening stock in the history and the books balanced', async () => {
+      await catalog.createProduct(people.admin!, jam('JAM-2', ['LK', 'QA']));
+
+      expect(await stockOf('LK', 'JAM-2')).toEqual([10, 0]);
+      expect(await stockOf('QA', 'JAM-2')).toEqual([10, 0]);
+      for (const item of await models.MarketProduct.find().lean()) {
+        const moves = await models.StockMovement.find({
+          productId: item.productId,
+          countryCode: item.countryCode,
+        }).lean();
+        expect(moves.reduce((sum, m) => sum + m.availableChange, 0)).toBe(
+          item.available,
+        );
+      }
+      expect(await actions()).toContain('product.created');
+    });
+
+    const actions = async () =>
+      (await audit.list(people.admin!)).entries.map((e) => e.action);
+
+    it('refuses a duplicate SKU and leaves nothing half-created', async () => {
+      await catalog.createProduct(people['lk.ops']!, jam('JAM-3'));
+      const before = await models.MarketProduct.countDocuments();
+
+      await expect(
+        catalog.createProduct(people.admin!, jam('JAM-3', ['LK', 'QA'])),
+      ).rejects.toMatchObject({ code: 'CONFLICT' });
+
+      expect(await models.MarketProduct.countDocuments()).toBe(before);
+      expect(await models.Product.countDocuments({ sku: 'JAM-3' })).toBe(1);
+    });
+
+    it('keeps each country to its own market', async () => {
+      await expect(
+        catalog.createProduct(people['lk.ops']!, jam('JAM-4', ['QA'])),
+      ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+      for (const who of ['buyer', 'lk.driver']) {
+        await expect(
+          catalog.createProduct(people[who]!, jam('JAM-5')),
+        ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+      }
+    });
+
+    it('lets only the group admin change shared details, and records it', async () => {
+      await catalog.createProduct(people.admin!, jam('JAM-6', ['LK', 'QA']));
+      const id = (await catalog.stock(people.admin!)).items.find(
+        (i) => i.sku === 'JAM-6',
+      )!.productId;
+
+      await expect(
+        catalog.updateProduct(people['lk.ops']!, id, { name: 'Other' }),
+      ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+      const result = await catalog.updateProduct(people.admin!, id, {
+        name: 'Kithul jam',
+      });
+
+      expect(result.items.map((i) => i.name)).toEqual([
+        'Kithul jam',
+        'Kithul jam',
+      ]);
+      const entry = (await audit.list(people.admin!)).entries.find(
+        (e) => e.action === 'product.updated',
+      )!;
+      expect(entry.before).toEqual({ name: 'Wood apple jam' });
+      expect(entry.after).toEqual({ name: 'Kithul jam' });
+    });
+
+    it('limits photos to products you can manage, and names the old one', async () => {
+      await catalog.createProduct(people['qa.ops']!, jam('JAM-7', ['QA']));
+      const id = (await catalog.stock(people.admin!)).items.find(
+        (i) => i.sku === 'JAM-7',
+      )!.productId;
+
+      await expect(
+        catalog.setProductImage(people['lk.ops']!, id, 'a'.repeat(32) + '.png'),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      expect(
+        await catalog.setProductImage(
+          people['qa.ops']!,
+          id,
+          'b'.repeat(32) + '.png',
+        ),
+      ).toBeUndefined();
+      expect(
+        await catalog.setProductImage(
+          people['qa.ops']!,
+          id,
+          'c'.repeat(32) + '.jpg',
+        ),
+      ).toBe('b'.repeat(32) + '.png');
+      const shown = (await catalog.products('QA')).products.find(
+        (p) => p.sku === 'JAM-7',
+      );
+      expect(shown?.imagePath).toBe('/api/v1/media/' + 'c'.repeat(32) + '.jpg');
     });
   });
 });

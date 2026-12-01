@@ -24,7 +24,8 @@ export const productSchema = new Schema(
     nameAr: text,
     category: text,
     unit: text,
-    icon: text,
+    /** Name of the photo in file storage. */
+    imageKey: { type: String },
   },
   baseSchemaOptions,
 );

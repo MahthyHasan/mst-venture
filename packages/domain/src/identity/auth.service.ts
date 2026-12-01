@@ -7,6 +7,7 @@ import {
   type User,
 } from '@mst/contracts';
 import { SEED_ORGANIZATION, type Models } from '@mst/db';
+import type { AuditService } from '../audit/audit.service.js';
 import { DomainError } from '../errors.js';
 import { hashPassword, verifyPassword } from './passwords.js';
 import { toRoles, type SessionService } from './session.service.js';
@@ -43,6 +44,7 @@ export class AuthService {
   constructor(
     private readonly models: Pick<Models, 'Organization' | 'User'>,
     private readonly sessions: SessionService,
+    private readonly audit?: AuditService,
   ) {}
 
   /** Creates a customer account. Input must already match the contract. */
@@ -74,6 +76,14 @@ export class AuthService {
       throw error;
     }
 
+    await this.audit?.record({
+      organizationId,
+      actorUserId: user._id.toString(),
+      action: 'auth.registered',
+      targetType: 'user',
+      targetId: user._id.toString(),
+      summary: 'Account created',
+    });
     return {
       user: toUser(user),
       tokens: await this.sessions.start(
@@ -93,8 +103,34 @@ export class AuthService {
       : null;
 
     const correct = await verifyPassword(user?.passwordHash, input.password);
-    if (!user || !correct || user.status !== 'active') throw badCredentials();
+    if (!user || !correct || user.status !== 'active') {
+      if (user) {
+        // Not awaited: the answer must take the same time for every account.
+        void this.audit
+          ?.record({
+            organizationId,
+            actorUserId: user._id.toString(),
+            action: 'auth.sign_in_failed',
+            targetType: 'user',
+            targetId: user._id.toString(),
+            summary:
+              user.status !== 'active'
+                ? 'Sign-in refused: account suspended'
+                : 'Sign-in refused: wrong password',
+          })
+          .catch(() => undefined);
+      }
+      throw badCredentials();
+    }
 
+    await this.audit?.record({
+      organizationId,
+      actorUserId: user._id.toString(),
+      action: 'auth.signed_in',
+      targetType: 'user',
+      targetId: user._id.toString(),
+      summary: 'Signed in',
+    });
     return {
       user: toUser(user),
       tokens: await this.sessions.start(

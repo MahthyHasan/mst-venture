@@ -15,6 +15,7 @@ import type { Models } from '@mst/db';
 import type { ClientSession, Connection } from 'mongoose';
 import { DomainError } from '../errors.js';
 import { inTransaction } from '../transaction.js';
+import type { AuditService } from '../audit/audit.service.js';
 import { countriesFor, requireScope } from '../identity/permissions.js';
 import { toRoles, type Principal } from '../identity/session.service.js';
 import type { CatalogService } from './catalog.service.js';
@@ -99,6 +100,7 @@ export class OrderService {
     private readonly connection: Connection,
     private readonly models: OrderModels,
     private readonly catalog: CatalogService,
+    private readonly audit: AuditService,
     private readonly options: { allowTestPayments: boolean },
     private readonly now: () => Date = () => new Date(),
   ) {}
@@ -201,6 +203,19 @@ export class OrderService {
           'order reserved',
           -1,
           1,
+          session,
+        );
+        await this.audit.record(
+          {
+            organizationId: String(created!.organizationId),
+            countryCode: input.countryCode,
+            actorUserId: principal.userId,
+            action: 'order.placed',
+            targetType: 'order',
+            targetId: String(created!._id),
+            summary: `${orderNumber}: placed (${input.paymentMethod.replaceAll('_', ' ')})`,
+            after: { status: 'confirmed', total: totals.grandTotal },
+          },
           session,
         );
         return created!;
@@ -312,12 +327,29 @@ export class OrderService {
         'Choose an active driver in the same country as the order.',
       );
     }
-    const updated = await this.models.Order.findOneAndUpdate(
-      { _id: order._id, status: 'ready_for_dispatch' },
-      { $set: { driverUserId: driver._id, driverName: driver.name } },
-      { returnDocument: 'after' },
-    );
-    if (!updated) throw changedElsewhere();
+    const updated = await inTransaction(this.connection, async (session) => {
+      const result = await this.models.Order.findOneAndUpdate(
+        { _id: order._id, status: 'ready_for_dispatch' },
+        { $set: { driverUserId: driver._id, driverName: driver.name } },
+        { session, returnDocument: 'after' },
+      );
+      if (!result) throw changedElsewhere();
+      await this.audit.record(
+        {
+          organizationId: String(order.organizationId),
+          countryCode: order.countryCode as CountryCode,
+          actorUserId: principal.userId,
+          action: 'order.driver_assigned',
+          targetType: 'order',
+          targetId: String(order._id),
+          summary: `${order.orderNumber}: assigned to ${driver.name}`,
+          before: { driver: order.driverName ?? null },
+          after: { driver: driver.name },
+        },
+        session,
+      );
+      return result;
+    });
     return toOrder(updated);
   }
 
@@ -356,6 +388,15 @@ export class OrderService {
         { _id: order._id },
         { $inc: { failedCodeAttempts: 1 } },
       );
+      await this.audit.record({
+        organizationId: String(order.organizationId),
+        countryCode: order.countryCode as CountryCode,
+        actorUserId: principal.userId,
+        action: 'order.delivery_code_failed',
+        targetType: 'order',
+        targetId: String(order._id),
+        summary: `${order.orderNumber}: wrong delivery code (attempt ${order.failedCodeAttempts + 1})`,
+      });
       throw new DomainError('INVALID', 'The delivery code is not correct.');
     }
 
@@ -474,6 +515,20 @@ export class OrderService {
         { session, returnDocument: 'after' },
       );
       if (!updated) throw changedElsewhere();
+      await this.audit.record(
+        {
+          organizationId: String(order.organizationId),
+          countryCode: order.countryCode as CountryCode,
+          actorUserId: principal.userId,
+          action: `order.${to}`,
+          targetType: 'order',
+          targetId: String(order._id),
+          summary: `${order.orderNumber}: ${order.status} → ${to}${note ? ` (${note})` : ''}`,
+          before: { status: order.status },
+          after: { status: to },
+        },
+        session,
+      );
 
       if (to === 'cancelled' || to === 'delivered') {
         // Cancelled stock becomes free again; delivered stock leaves.

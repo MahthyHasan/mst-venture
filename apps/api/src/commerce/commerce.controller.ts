@@ -4,11 +4,16 @@ import {
   checkoutRequestSchema,
   completeDeliveryRequestSchema,
   countryCodeSchema,
+  createProductRequestSchema,
+  updateProductRequestSchema,
+  type CreateProductRequest,
+  type UpdateProductRequest,
   failDeliveryRequestSchema,
   quoteRequestSchema,
   stockUpdateRequestSchema,
   type AdvanceRequest,
   type AreaList,
+  type AuditList,
   type AssignRequest,
   type BuyerOrder,
   type BuyerOrderList,
@@ -26,10 +31,31 @@ import {
   type StockList,
   type StockUpdateRequest,
 } from '@mst/contracts';
-import { CatalogService, OrderService, type Principal } from '@mst/domain';
-import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import {
+  AuditService,
+  CatalogService,
+  OrderService,
+  type Principal,
+} from '@mst/domain';
+import { randomBytes } from 'node:crypto';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  UnsupportedMediaTypeException,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { CurrentPrincipal, Public } from '../auth/decorators.js';
+import { detectImage, MAX_IMAGE_BYTES } from '../media/image.js';
+import { OBJECT_STORE, type ObjectStore } from '../media/object-store.js';
 
 const id = z.string().regex(/^[0-9a-f]{24}$/, 'Not a valid ID');
 
@@ -97,7 +123,70 @@ export class StaffController {
   constructor(
     private readonly orders: OrderService,
     private readonly catalog: CatalogService,
+    private readonly audit: AuditService,
+    @Inject(OBJECT_STORE) private readonly store: ObjectStore,
   ) {}
+
+  @Post('products')
+  createProduct(
+    @CurrentPrincipal() principal: Principal,
+    @Body({ schema: createProductRequestSchema }) body: CreateProductRequest,
+  ): Promise<StockList> {
+    return this.catalog.createProduct(principal, body);
+  }
+
+  @Post('products/:id')
+  @HttpCode(200)
+  updateProduct(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', { schema: id }) productId: string,
+    @Body({ schema: updateProductRequestSchema }) body: UpdateProductRequest,
+  ): Promise<StockList> {
+    return this.catalog.updateProduct(principal, productId, body);
+  }
+
+  @Post('products/:id/image')
+  @HttpCode(200)
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: MAX_IMAGE_BYTES, files: 1 },
+    }),
+  )
+  async uploadImage(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', { schema: id }) productId: string,
+    @UploadedFile() file?: Express.Multer.File,
+  ): Promise<StockList> {
+    if (!file) throw new BadRequestException('Choose an image file.');
+    // The file's own bytes decide what it is, not its name or claimed type.
+    const image = detectImage(file.buffer);
+    if (!image) {
+      throw new UnsupportedMediaTypeException('Use a JPEG, PNG or WebP photo.');
+    }
+    await this.catalog.assertCanManageProduct(principal, productId);
+
+    const key = `${randomBytes(16).toString('hex')}${image.extension}`;
+    await this.store.put(`products/${key}`, file.buffer, image.contentType);
+    try {
+      const previous = await this.catalog.setProductImage(
+        principal,
+        productId,
+        key,
+      );
+      if (previous) {
+        await this.store.remove(`products/${previous}`).catch(() => undefined);
+      }
+    } catch (error) {
+      await this.store.remove(`products/${key}`).catch(() => undefined);
+      throw error;
+    }
+    return this.catalog.productItems(principal, productId);
+  }
+
+  @Get('audit')
+  activity(@CurrentPrincipal() principal: Principal): Promise<AuditList> {
+    return this.audit.list(principal);
+  }
 
   @Get('orders')
   list(@CurrentPrincipal() principal: Principal): Promise<OrderList> {

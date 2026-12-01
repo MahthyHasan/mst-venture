@@ -13,7 +13,10 @@ export type Permission =
   | 'delivery.assignment.manage'
   | 'delivery.job.perform'
   | 'inventory.stock.read'
-  | 'inventory.stock.manage';
+  | 'inventory.stock.manage'
+  | 'audit.log.read'
+  | 'catalog.product.manage'
+  | 'support.message.read';
 
 const everythingButDriving: Permission[] = [
   'orders.order.read',
@@ -21,10 +24,15 @@ const everythingButDriving: Permission[] = [
   'delivery.assignment.manage',
   'inventory.stock.read',
   'inventory.stock.manage',
+  'audit.log.read',
+  'catalog.product.manage',
 ];
 
+export const isSuperAdmin = (roles: readonly RoleAssignment[]) =>
+  roles.some((r) => r.role === 'super_admin');
+
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
-  super_admin: everythingButDriving,
+  super_admin: [...everythingButDriving, 'support.message.read'],
   country_admin: everythingButDriving,
   order_manager: ['orders.order.read', 'orders.order.fulfil'],
   warehouse_staff: [

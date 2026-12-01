@@ -8,6 +8,7 @@ import {
 import { connectDatabase, resetDatabase, withDatabaseName } from '@mst/db';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { Redis } from 'ioredis';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
@@ -34,6 +35,11 @@ describe('authentication over HTTP', () => {
     const env = parseEnv(apiEnvSchema, { ...process.env, LOG_LEVEL: 'silent' });
     uri = withDatabaseName(env.MONGODB_URI, 'mstventure_test_auth');
     await resetDatabase(uri, 'test');
+    // Earlier runs may have used up the attempts in this local Redis.
+    const redis = new Redis(env.REDIS_URL);
+    const used = await redis.keys('rl:*');
+    if (used.length > 0) await redis.del(...used);
+    redis.disconnect();
 
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule.register({ ...env, MONGODB_URI: uri })],
@@ -146,5 +152,20 @@ describe('authentication over HTTP', () => {
     await client().logout();
 
     await expect(client().me()).rejects.toMatchObject({ status: 401 });
+  });
+
+  it('blocks repeated wrong passwords for one account', async () => {
+    const attempt = (password: string, identifier = 'guess-me@example.com') =>
+      http().post('/api/v1/auth/login').send({ identifier, password });
+
+    for (let i = 0; i < 8; i++) await attempt('wrong-password').expect(401);
+    const blocked = await attempt('wrong-password').expect(429);
+
+    expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
+    expect(blocked.body.error.code).toBe('TOO_MANY_REQUESTS');
+    // While blocked, even a correct password gets no answer about it.
+    await attempt(person.password, 'guess-me@example.com').expect(429);
+    // Other accounts are not affected.
+    await attempt(person.password, person.email).expect(200);
   });
 });
