@@ -26,6 +26,18 @@ export const productSchema = new Schema(
     unit: text,
     /** Name of the photo in file storage. */
     imageKey: { type: String },
+    description: { type: String },
+    descriptionAr: { type: String },
+    /** The category's name, kept here so lists need no second look-up. */
+    categoryId: { type: Schema.Types.ObjectId },
+    brandId: { type: Schema.Types.ObjectId },
+    taxCategoryId: { type: Schema.Types.ObjectId },
+    isPerishable: { type: Boolean },
+    /** Sold by weight: the amount charged follows what is weighed. */
+    isVariableWeight: { type: Boolean },
+    /** Products with the same group are choices of one item, such as sizes. */
+    variantGroup: { type: String },
+    variantLabel: { type: String },
   },
   baseSchemaOptions,
 );
@@ -68,6 +80,10 @@ const orderLine = new Schema(
     unitPrice: count,
     quantity: count,
     lineTotal: count,
+    /** The tax in this line and how it was worked out, as sold. */
+    tax: { type: Number, min: 0, default: 0 },
+    taxRateBps: { type: Number, min: 0, max: 10_000 },
+    taxMode: { type: String, enum: ['inclusive', 'exclusive'] as const },
   },
   { _id: false, strict: 'throw' },
 );
@@ -103,9 +119,23 @@ export const orderSchema = new Schema(
       phone: text,
       instructions: { type: String },
     },
-    address: { line: text, areaCode: text, areaName: text },
+    address: {
+      line: text,
+      areaCode: text,
+      areaName: text,
+      /** Where it was delivered, and the zone that priced the delivery. */
+      lat: { type: Number },
+      lng: { type: Number },
+      zoneId: { type: Schema.Types.ObjectId },
+      zoneName: { type: String },
+    },
     lines: { type: [orderLine], required: true },
-    totals: { subtotal: count, deliveryFee: count, grandTotal: count },
+    totals: {
+      subtotal: count,
+      deliveryFee: count,
+      tax: { type: Number, min: 0, default: 0 },
+      grandTotal: count,
+    },
     history: { type: [orderEvent], required: true },
     driverUserId: { type: Schema.Types.ObjectId },
     driverName: { type: String },

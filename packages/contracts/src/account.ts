@@ -1,23 +1,72 @@
 import { z } from 'zod';
 import { emailSchema, phoneSchema } from './auth.js';
 import { countryCodeSchema } from './markets.js';
+import { coordinatesSchema, isInsideCountry } from './geo.js';
 
 const id = z.string().regex(/^[0-9a-f]{24}$/, 'Not a valid ID');
 
 export const ADDRESS_LABELS = ['Home', 'Office', 'Other'] as const;
 export const MAX_ADDRESSES = 10;
 
+/**
+ * The parts of an address that differ by country. Sri Lanka has an optional
+ * 5-digit postal code. Qatar uses its national address: a zone (1 to 90), a
+ * building number, and optionally a street number and a unit.
+ */
+const countryParts = {
+  postalCode: z.string().trim().optional(),
+  zone: z.string().trim().optional(),
+  street: z.string().trim().optional(),
+  building: z.string().trim().optional(),
+  unit: z.string().trim().max(10).optional(),
+};
+
 /** What a customer enters to save a delivery address. */
-export const addressInputSchema = z.strictObject({
-  label: z.enum(ADDRESS_LABELS),
-  recipientName: z.string().trim().min(1).max(100),
-  recipientPhone: phoneSchema,
-  countryCode: countryCodeSchema,
-  areaCode: z.string().min(1).max(40),
-  line: z.string().trim().min(3).max(200),
-  instructions: z.string().trim().max(300).optional(),
-  isDefault: z.boolean().default(false),
-});
+export const addressInputSchema = z
+  .strictObject({
+    label: z.enum(ADDRESS_LABELS),
+    recipientName: z.string().trim().min(1).max(100),
+    recipientPhone: phoneSchema,
+    countryCode: countryCodeSchema,
+    areaCode: z.string().min(1).max(40),
+    line: z.string().trim().min(3).max(200),
+    ...countryParts,
+    /** Where the address is, chosen from a place search or a map pin. */
+    coordinates: coordinatesSchema,
+    instructions: z.string().trim().max(300).optional(),
+    isDefault: z.boolean().default(false),
+  })
+  .superRefine((a, ctx) => {
+    const problem = (path: string, message: string) =>
+      ctx.addIssue({ code: 'custom', path: [path], message });
+
+    if (!isInsideCountry(a.countryCode, a.coordinates)) {
+      problem('coordinates', 'The location is not in this country');
+    }
+    if (a.countryCode === 'LK') {
+      if (a.postalCode && !/^\d{5}$/.test(a.postalCode)) {
+        problem('postalCode', 'A Sri Lankan postal code has 5 digits');
+      }
+      for (const field of ['zone', 'street', 'building', 'unit'] as const) {
+        if (a[field]) problem(field, 'This is only used for Qatar addresses');
+      }
+    } else {
+      if (a.postalCode)
+        problem('postalCode', 'Qatar addresses have no postal code');
+      const zone = Number(a.zone);
+      if (!a.zone) problem('zone', 'Enter the zone number');
+      else if (!/^\d{1,2}$/.test(a.zone) || zone < 1 || zone > 90) {
+        problem('zone', 'The zone is a number from 1 to 90');
+      }
+      if (!a.building) problem('building', 'Enter the building number');
+      else if (!/^\d{1,4}$/.test(a.building)) {
+        problem('building', 'The building is a number of up to 4 digits');
+      }
+      if (a.street && !/^\d{1,4}$/.test(a.street)) {
+        problem('street', 'The street is a number of up to 4 digits');
+      }
+    }
+  });
 
 export const addressSchema = z.object({
   id,
@@ -28,6 +77,13 @@ export const addressSchema = z.object({
   areaCode: z.string(),
   areaName: z.string(),
   line: z.string(),
+  postalCode: z.string().optional(),
+  zone: z.string().optional(),
+  street: z.string().optional(),
+  building: z.string().optional(),
+  unit: z.string().optional(),
+  /** Missing on addresses saved before locations were collected. */
+  coordinates: coordinatesSchema.optional(),
   instructions: z.string().optional(),
   isDefault: z.boolean(),
 });

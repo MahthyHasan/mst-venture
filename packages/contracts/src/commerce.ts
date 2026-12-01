@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { phoneSchema } from './auth.js';
 import { countryCodeSchema, currencyCodeSchema } from './markets.js';
+import { coordinatesSchema } from './geo.js';
 
 const id = z.string().regex(/^[0-9a-f]{24}$/, 'Not a valid ID');
 /** Money in minor units, such as cents. Never a decimal number. */
@@ -30,15 +31,6 @@ export const areaSchema = z.object({
 });
 export const areaListSchema = z.object({ areas: z.array(areaSchema) });
 
-export const CATEGORIES = [
-  'Staples',
-  'Dairy',
-  'Fresh',
-  'Drinks',
-  'Household',
-] as const;
-export const categorySchema = z.enum(CATEGORIES);
-
 export const productSchema = z.object({
   id,
   sku: z.string(),
@@ -51,6 +43,14 @@ export const productSchema = z.object({
   price: amount,
   currency: currencyCodeSchema,
   inStock: z.int().min(0),
+  description: z.string().optional(),
+  descriptionAr: z.string().optional(),
+  brand: z.string().optional(),
+  isPerishable: z.boolean().optional(),
+  isVariableWeight: z.boolean().optional(),
+  /** Products with the same group are choices of one item, such as sizes. */
+  variantGroup: z.string().optional(),
+  variantLabel: z.string().optional(),
 });
 export const productListSchema = z.object({
   products: z.array(productSchema),
@@ -69,6 +69,11 @@ const cartSchema = z
 export const quoteRequestSchema = z.strictObject({
   areaCode: z.string().min(1).max(40),
   items: cartSchema,
+  /**
+   * Where the order goes. When given, it must be inside a delivery zone of the
+   * country, and that zone's delivery fee applies.
+   */
+  location: coordinatesSchema.optional(),
 });
 
 const lineSchema = z.object({
@@ -79,10 +84,14 @@ const lineSchema = z.object({
   unitPrice: amount,
   quantity,
   lineTotal: amount,
+  /** Tax in this line. Already inside lineTotal when the price includes tax. */
+  tax: amount.default(0),
 });
 const totalsSchema = z.object({
   subtotal: amount,
   deliveryFee: amount,
+  /** Tax in the total: contained in the prices, or added on top. */
+  tax: amount.default(0),
   grandTotal: amount,
 });
 
@@ -103,6 +112,8 @@ export const checkoutRequestSchema = z.strictObject({
     instructions: z.string().trim().max(300).optional(),
   }),
   addressLine: z.string().trim().min(3).max(200),
+  /** See `quoteRequestSchema`. */
+  location: coordinatesSchema.optional(),
   paymentMethod: paymentMethodSchema,
   /** The total the buyer saw. The order is refused if it has changed. */
   expectedTotal: amount,
@@ -175,6 +186,14 @@ export const stockItemSchema = z.object({
   category: z.string(),
   unit: z.string(),
   imagePath: z.string().optional(),
+  description: z.string().optional(),
+  descriptionAr: z.string().optional(),
+  brandId: id.optional(),
+  taxCategoryId: id.optional(),
+  isPerishable: z.boolean().optional(),
+  isVariableWeight: z.boolean().optional(),
+  variantGroup: z.string().optional(),
+  variantLabel: z.string().optional(),
   countryCode: countryCodeSchema,
   currency: currencyCodeSchema,
   sku: z.string(),
@@ -218,12 +237,29 @@ export const marketOfferSchema = z.strictObject({
   isAvailable: z.boolean(),
 });
 
+const descriptionSchema = z.string().trim().min(1).max(1000);
+const variantSchema = z.string().trim().min(1).max(60);
+
+/** Details a product can have besides its name. */
+const productDetails = {
+  description: descriptionSchema.optional(),
+  descriptionAr: descriptionSchema.optional(),
+  brandId: id.optional(),
+  taxCategoryId: id.optional(),
+  isPerishable: z.boolean().optional(),
+  isVariableWeight: z.boolean().optional(),
+  variantGroup: variantSchema.optional(),
+  variantLabel: variantSchema.optional(),
+};
+
 export const createProductRequestSchema = z.strictObject({
   sku: skuSchema,
   name: nameSchema,
   nameAr: nameSchema,
-  category: categorySchema,
+  /** The name of an active category. */
+  category: z.string().trim().min(1).max(80),
   unit: z.string().trim().min(1).max(20),
+  ...productDetails,
   markets: z
     .array(marketOfferSchema)
     .min(1, 'Choose at least one country')
@@ -239,8 +275,16 @@ export const updateProductRequestSchema = z
   .strictObject({
     name: nameSchema.optional(),
     nameAr: nameSchema.optional(),
-    category: categorySchema.optional(),
+    category: z.string().trim().min(1).max(80).optional(),
     unit: z.string().trim().min(1).max(20).optional(),
+    description: descriptionSchema.nullable().optional(),
+    descriptionAr: descriptionSchema.nullable().optional(),
+    brandId: id.nullable().optional(),
+    taxCategoryId: id.nullable().optional(),
+    isPerishable: z.boolean().optional(),
+    isVariableWeight: z.boolean().optional(),
+    variantGroup: variantSchema.nullable().optional(),
+    variantLabel: variantSchema.nullable().optional(),
   })
   .refine((changes) => Object.keys(changes).length > 0, {
     message: 'Change at least one detail',

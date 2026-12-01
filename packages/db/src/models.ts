@@ -6,6 +6,14 @@ import {
   passwordResetSchema,
 } from './account-models.js';
 import { auditLogSchema } from './audit-model.js';
+import { slotBookingSchema, zoneSchema } from './geo-models.js';
+import {
+  brandSchema,
+  categorySchema,
+  priceChangeSchema,
+  taxCategorySchema,
+  taxRateSchema,
+} from './catalog-models.js';
 import {
   counterSchema,
   deliveryAreaSchema,
@@ -77,6 +85,25 @@ export function getModels(connection: Connection) {
       'VerificationCode',
       verificationCodeSchema,
       'verificationCodes',
+    ),
+    Category: connection.model('Category', categorySchema, 'categories'),
+    Brand: connection.model('Brand', brandSchema, 'brands'),
+    TaxCategory: connection.model(
+      'TaxCategory',
+      taxCategorySchema,
+      'taxCategories',
+    ),
+    TaxRate: connection.model('TaxRate', taxRateSchema, 'taxRates'),
+    PriceChange: connection.model(
+      'PriceChange',
+      priceChangeSchema,
+      'priceChanges',
+    ),
+    Zone: connection.model('Zone', zoneSchema, 'zones'),
+    SlotBooking: connection.model(
+      'SlotBooking',
+      slotBookingSchema,
+      'slotBookings',
     ),
     Branch: connection.model('Branch', branchSchema, 'branches'),
     Warehouse: connection.model('Warehouse', warehouseSchema, 'warehouses'),

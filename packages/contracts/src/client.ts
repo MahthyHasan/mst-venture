@@ -32,6 +32,21 @@ import type {
   WarehouseInput,
   WarehouseUpdate,
 } from './staff.js';
+import type {
+  BrandInput,
+  BrandUpdate,
+  CategoryInput,
+  CategoryUpdate,
+  TaxCategoryInput,
+  TaxRateInput,
+} from './taxonomy.js';
+import type {
+  ContextRequest,
+  Coordinates,
+  ZoneInput,
+  ZoneUpdate,
+} from './geo.js';
+import type { ImportRequest, SearchQuery } from './catalog-tools.js';
 import { apiErrorSchema } from './errors.js';
 import { API_BASE_PATH, apiRoutes, type RouteContract } from './routes.js';
 
@@ -84,6 +99,7 @@ export function createApiClient(options: ApiClientOptions) {
       body?: unknown;
       form?: FormData;
       params?: Record<string, string>;
+      query?: Record<string, string>;
     } = {},
   ): Promise<ResponseOf<Name>> {
     const route: RouteContract = apiRoutes[name];
@@ -99,7 +115,10 @@ export function createApiClient(options: ApiClientOptions) {
 
     let response: Response;
     try {
-      response = await send(`${base}${API_BASE_PATH}${path}`, {
+      const search = input.query
+        ? `?${new URLSearchParams(input.query).toString()}`
+        : '';
+      response = await send(`${base}${API_BASE_PATH}${path}${search}`, {
         method: route.method.toUpperCase(),
         headers,
         // A form sets its own content type, including the part boundary.
@@ -225,6 +244,46 @@ export function createApiClient(options: ApiClientOptions) {
       request('createWarehouse', { body }),
     updateWarehouse: (id: string, body: WarehouseUpdate) =>
       request('updateWarehouse', { params: { id }, body }),
+    categories: (country: CountryCode) =>
+      request('categories', { params: { country } }),
+    taxonomy: () => request('taxonomy'),
+    createCategory: (body: CategoryInput) =>
+      request('createCategory', { body }),
+    updateCategory: (id: string, body: CategoryUpdate) =>
+      request('updateCategory', { params: { id }, body }),
+    createBrand: (body: BrandInput) => request('createBrand', { body }),
+    updateBrand: (id: string, body: BrandUpdate) =>
+      request('updateBrand', { params: { id }, body }),
+    createTaxCategory: (body: TaxCategoryInput) =>
+      request('createTaxCategory', { body }),
+    setTaxRate: (body: TaxRateInput) => request('setTaxRate', { body }),
+    priceHistory: (id: string) => request('priceHistory', { params: { id } }),
+    missingTranslations: () => request('missingTranslations'),
+    places: (country: CountryCode, query: string) =>
+      request('places', { params: { country }, query: { q: query } }),
+    shoppingContext: (body: ContextRequest) =>
+      request('shoppingContext', { body }),
+    slots: (country: CountryCode, location: Coordinates) =>
+      request('slots', { params: { country }, body: { location } }),
+    zones: () => request('zones'),
+    createZone: (body: ZoneInput) => request('createZone', { body }),
+    updateZone: (id: string, body: ZoneUpdate) =>
+      request('updateZone', { params: { id }, body }),
+    searchProducts: (country: CountryCode, query: SearchQuery) =>
+      request('searchProducts', {
+        params: { country },
+        query: Object.fromEntries(
+          Object.entries(query)
+            .filter(([, value]) => value !== undefined && value !== '')
+            .map(([key, value]) => [key, String(value)]),
+        ),
+      }),
+    importProducts: (body: ImportRequest) =>
+      request('importProducts', { body }),
+    addMarketOffer: (
+      id: string,
+      body: CreateProductRequest['markets'][number],
+    ) => request('addMarketOffer', { params: { id }, body }),
     driverJobs: () => request('driverJobs'),
     startDelivery: (id: string) => request('startDelivery', { params: { id } }),
     completeDelivery: (id: string, body: CompleteDeliveryRequest) =>
