@@ -15,6 +15,7 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
 
 | Area | In the demonstration | Still open in the task list |
 |---|---|---|
+| Interface (P0-11, P4, P1-10) | Designed storefront, cart drawer, checkout, order tracking, staff portal with dashboard, mobile driver app | Arabic storefront, product photos, saved addresses |
 | Roles and country scope (P1-04, P1-05) | Fixed roles, country limits on every staff action, tested | Role management, scope for branches and warehouses |
 | Delivery areas (P2-03, P2-04) | Named areas with a fee | Map zones, slots, capacity |
 | Catalog (P2-05 to P2-09) | Products, per-market price and availability, stock | Categories, images, tax rules, import, translations |

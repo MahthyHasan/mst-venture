@@ -6,12 +6,13 @@ import {
   Button,
   EmptyState,
   formatMoney,
+  Icon,
+  Logo,
   moneyInput,
-  OrderCard,
-  PageShell,
   parseMoney,
   SignIn,
   Spinner,
+  StatusBadge,
   TextField,
   useAction,
   useIsBrowser,
@@ -36,25 +37,43 @@ export function DriverApp() {
 
   if (!isBrowser) {
     return (
-      <PageShell title="MST Venture Driver">
+      <div className="flex flex-1 items-center justify-center">
         <Spinner label="Loading" />
-      </PageShell>
+      </div>
     );
   }
   if (!user) {
     return (
-      <PageShell title="MST Venture Driver" subtitle="Driver sign-in">
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 p-5">
+        <Logo subtitle="Driver app" />
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Welcome back</h1>
+          <p className="text-muted">Sign in to see today&rsquo;s deliveries.</p>
+        </div>
         <SignIn client={client} demoAccounts={DEMO} />
-      </PageShell>
+      </main>
     );
   }
   return (
-    <PageShell title="MST Venture Driver" subtitle={user.name}>
-      <Button variant="secondary" onClick={() => void client.signOut()}>
-        Sign out
-      </Button>
-      <Jobs key={user.id} client={client} userId={user.id} />
-    </PageShell>
+    <>
+      <header className="sticky top-0 z-20 border-b border-border bg-surface/95 backdrop-blur">
+        <div className="mx-auto flex h-14 w-full max-w-md items-center justify-between gap-3 px-4">
+          <Logo subtitle="Driver" />
+          <Button
+            variant="ghost"
+            size="sm"
+            className="whitespace-nowrap"
+            onClick={() => void client.signOut()}
+          >
+            Sign out
+          </Button>
+        </div>
+      </header>
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 p-4">
+        <p className="text-sm text-muted">Signed in as {user.name}</p>
+        <Jobs key={user.id} client={client} userId={user.id} />
+      </main>
+    </>
   );
 }
 
@@ -72,7 +91,8 @@ function Jobs({ client, userId }: { client: SessionClient; userId: string }) {
       <Spinner label="Loading your deliveries" />
     );
   }
-  if (jobs.data.orders.length === 0) {
+  const list = jobs.data.orders;
+  if (list.length === 0) {
     return (
       <EmptyState title="No deliveries assigned">
         New jobs appear here automatically.
@@ -80,8 +100,11 @@ function Jobs({ client, userId }: { client: SessionClient; userId: string }) {
     );
   }
   return (
-    <div className="flex flex-col gap-3">
-      {jobs.data.orders.map((order) => (
+    <>
+      <h1 className="text-xl font-bold">
+        {list.length} {list.length === 1 ? 'delivery' : 'deliveries'} for you
+      </h1>
+      {list.map((order) => (
         <Job
           key={order.id}
           client={client}
@@ -89,7 +112,7 @@ function Jobs({ client, userId }: { client: SessionClient; userId: string }) {
           reload={jobs.reload}
         />
       ))}
-    </div>
+    </>
   );
 }
 
@@ -112,23 +135,77 @@ function Job({
       reload();
     });
   const needsCash = order.paymentMethod === 'cash_on_delivery';
+  const total = formatMoney(order.totals.grandTotal, order.currency);
   const place = `${order.address.line}, ${order.address.areaName}`;
 
   return (
-    <OrderCard order={order}>
-      <div className="flex flex-wrap gap-4 text-sm font-semibold text-primary underline">
-        <a href={`tel:${order.recipient.phone}`}>Call recipient</a>
-        <a
-          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Open in maps
-        </a>
-      </div>
+    <article className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-4 shadow-sm">
+      <header className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold">
+            <bdi dir="ltr">{order.orderNumber}</bdi>
+          </h2>
+          <p className="text-sm text-muted">
+            {order.lines.reduce((sum, l) => sum + l.quantity, 0)} items ·{' '}
+            {order.address.areaName}
+          </p>
+        </div>
+        <StatusBadge status={order.status} />
+      </header>
+
+      <section className="flex flex-col gap-2 rounded-xl bg-surface-muted p-3">
+        <p className="font-semibold">{order.recipient.name}</p>
+        <p className="text-sm">{place}</p>
+        {order.recipient.instructions ? (
+          <p className="text-sm text-muted">“{order.recipient.instructions}”</p>
+        ) : null}
+        <div className="mt-1 grid grid-cols-2 gap-2">
+          <a
+            href={`tel:${order.recipient.phone}`}
+            className="flex min-h-11 items-center justify-center rounded-xl border border-border bg-surface text-sm font-semibold hover:border-primary"
+          >
+            Call
+          </a>
+          <a
+            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`}
+            target="_blank"
+            rel="noreferrer"
+            className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface text-sm font-semibold hover:border-primary"
+          >
+            {Icon.pin({ width: 16, height: 16 })} Navigate
+          </a>
+        </div>
+      </section>
+
+      {needsCash ? (
+        <div className="flex items-center justify-between rounded-xl bg-warning-soft px-4 py-3">
+          <span className="text-sm font-medium text-warning">Collect cash</span>
+          <span className="text-xl font-bold">{total}</span>
+        </div>
+      ) : (
+        <p className="rounded-xl bg-primary-soft px-4 py-3 text-sm font-medium text-primary">
+          Already paid. Do not collect money.
+        </p>
+      )}
+
+      <details className="text-sm">
+        <summary className="cursor-pointer font-medium text-primary">
+          Parcel contents
+        </summary>
+        <ul className="mt-2">
+          {order.lines.map((line) => (
+            <li key={line.productId}>
+              {line.quantity} × {line.name} ({line.unit})
+            </li>
+          ))}
+        </ul>
+      </details>
+
       {action.error ? <Alert tone="error" title={action.error} /> : null}
+
       {order.status === 'ready_for_dispatch' ? (
         <Button
+          size="lg"
           disabled={action.busy}
           onClick={() => act((api) => api.startDelivery(order.id))}
         >
@@ -151,6 +228,7 @@ function Job({
             <TextField
               label="Delivery code from the recipient"
               inputMode="numeric"
+              autoComplete="one-time-code"
               maxLength={6}
               required
               value={code}
@@ -159,33 +237,39 @@ function Job({
             {needsCash ? (
               <TextField
                 label={`Cash received (${order.currency})`}
-                hint={`Collect ${formatMoney(order.totals.grandTotal, order.currency)} (${moneyInput(order.totals.grandTotal)})`}
+                hint={`Collect ${total} (${moneyInput(order.totals.grandTotal)})`}
                 inputMode="decimal"
                 required
                 value={cash}
                 onChange={(event) => setCash(event.target.value)}
               />
             ) : null}
-            <Button type="submit" disabled={action.busy}>
+            <Button type="submit" size="lg" disabled={action.busy}>
               Complete delivery
             </Button>
           </form>
-          <div className="flex flex-col gap-2 border-t border-border pt-3">
-            <TextField
-              label="Could not deliver? Give the reason"
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-            />
-            <Button
-              variant="danger"
-              disabled={action.busy || reason.trim().length < 3}
-              onClick={() => act((api) => api.failDelivery(order.id, reason))}
-            >
-              Report failed delivery
-            </Button>
-          </div>
+          <details className="text-sm">
+            <summary className="cursor-pointer font-medium text-danger">
+              Could not deliver?
+            </summary>
+            <div className="mt-3 flex flex-col gap-3">
+              <TextField
+                label="Reason"
+                placeholder="Nobody at home, wrong address…"
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+              />
+              <Button
+                variant="danger"
+                disabled={action.busy || reason.trim().length < 3}
+                onClick={() => act((api) => api.failDelivery(order.id, reason))}
+              >
+                Report failed delivery
+              </Button>
+            </div>
+          </details>
         </>
       )}
-    </OrderCard>
+    </article>
   );
 }

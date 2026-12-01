@@ -33,9 +33,9 @@ Each sign-in page has buttons for these. Password for all: `demo-password-123`.
 
 ## Five-minute script
 
-1. **Website, as a visitor.** Choose *Sri Lanka*, area *Colombo*. Products show in LKR. Switch to *Qatar*: different products (dates, laban), QAR prices. Each country has its own cart.
-2. **Order for Sri Lanka.** Add Samba rice, open the cart, sign in as *Buyer*, enter the recipient (a family member in Sri Lanka), choose *Cash on delivery* and place the order. Note the 6-digit delivery code on *My orders*.
-3. **Portal, as Sri Lanka operations.** The order appears. Click *Start picking*, *Mark as packed*, *Ready for dispatch*, then assign the driver.
+1. **Website, as a visitor.** The welcome page asks where the delivery goes. Choose *Sri Lanka*, then the area *Colombo*. Products show in LKR. Use *Deliver to* in the header to switch to *Qatar*: different products (dates, laban) and QAR prices. Each country has its own cart.
+2. **Order for Sri Lanka.** Add Samba rice and Eggs, open the cart, go to checkout, enter the recipient (a family member in Sri Lanka), choose *Cash on delivery*, sign in as *Demo buyer* when asked and place the order. *My orders* shows the progress tracker and the 6-digit delivery code.
+3. **Portal, as Sri Lanka operations.** The *Overview* shows the order needing attention. In *Orders*, click *Start picking*, *Mark as packed*, *Ready for dispatch*, then choose the driver under *Dispatch*. Click an order to see its full detail.
 4. **Stock protection.** On the website, add the Coconut (3 left) to the cart. In the portal, open *Prices and stock*: stock held for orders is shown, and prices and availability can be changed.
 5. **Country isolation.** Sign out and sign in as *Qatar operations*: the Sri Lankan order is not visible.
 6. **Driver, at phone size.** Sign in as *Driver, Sri Lanka*. Start the delivery, enter the buyer's code and the cash received, and complete it. A wrong code or wrong amount is refused.
@@ -54,6 +54,7 @@ Each sign-in page has buttons for these. Password for all: `demo-password-123`.
 | Delivery slots, tax, coupons | Not built |
 | Maps and live location | Not built. The driver app opens the phone's maps app |
 | Languages | Interface in English; product names also show in Arabic |
+| Product pictures | **Illustrated placeholders by category.** Real photos need an upload feature and your photos |
 | Sign-in storage | Browser storage. Production should use secure cookies |
 
 ## Not yet safe for real customers

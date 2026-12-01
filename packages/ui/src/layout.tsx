@@ -1,8 +1,20 @@
 import type { ReactNode } from 'react';
+import { cx } from './cx.js';
 
-export function Card({ children }: { children: ReactNode }) {
+export function Card({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <div className="rounded-xl border border-border bg-surface p-4 text-start">
+    <div
+      className={cx(
+        'rounded-2xl border border-border bg-surface p-4 text-start shadow-sm',
+        className,
+      )}
+    >
       {children}
     </div>
   );

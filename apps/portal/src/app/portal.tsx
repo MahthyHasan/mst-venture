@@ -1,61 +1,30 @@
 'use client';
 
-import type {
-  CountryCode,
-  Driver,
-  Order,
-  OrderStatus,
-  StockItem,
-  User,
-} from '@mst/contracts';
+import type { CountryCode, User } from '@mst/contracts';
 import {
   Alert,
-  Badge,
   Button,
-  Card,
-  EmptyState,
-  formatMoney,
-  moneyInput,
-  OrderCard,
-  PageShell,
-  parseMoney,
+  Icon,
+  Logo,
   SignIn,
   Spinner,
-  statusLabels,
-  TextField,
-  useAction,
   useIsBrowser,
-  useLoad,
   useSession,
   type SessionClient,
 } from '@mst/ui';
 import { useState } from 'react';
+import { Overview } from './overview';
+import { OrdersView } from './orders-view';
+import { API_URL, COUNTRY_NAMES, DEMO, type Scope } from './portal-shared';
+import { StockView } from './stock-view';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
-const DEMO =
-  process.env.NODE_ENV === 'production'
-    ? []
-    : [
-        { label: 'Group admin', email: 'admin@demo.test' },
-        { label: 'Sri Lanka operations', email: 'lk.ops@demo.test' },
-        { label: 'Qatar operations', email: 'qa.ops@demo.test' },
-      ];
+type Page = 'overview' | 'orders' | 'stock';
 
-const countryNames: Record<CountryCode, string> = {
-  LK: 'Sri Lanka',
-  QA: 'Qatar',
-};
-
-const nextStep: Partial<
-  Record<
-    OrderStatus,
-    { to: 'picking' | 'packed' | 'ready_for_dispatch'; label: string }
-  >
-> = {
-  confirmed: { to: 'picking', label: 'Start picking' },
-  picking: { to: 'packed', label: 'Mark as packed' },
-  packed: { to: 'ready_for_dispatch', label: 'Ready for dispatch' },
-};
+const PAGES: { id: Page; label: string; icon: typeof Icon.home }[] = [
+  { id: 'overview', label: 'Overview', icon: Icon.home },
+  { id: 'orders', label: 'Orders', icon: Icon.list },
+  { id: 'stock', label: 'Prices and stock', icon: Icon.tag },
+];
 
 export function Portal() {
   const isBrowser = useIsBrowser();
@@ -63,324 +32,155 @@ export function Portal() {
 
   if (!isBrowser) {
     return (
-      <PageShell title="MST Venture Portal">
+      <div className="flex flex-1 items-center justify-center">
         <Spinner label="Loading" />
-      </PageShell>
+      </div>
     );
   }
-  if (!user) {
-    return (
-      <PageShell title="MST Venture Portal" subtitle="Staff sign-in">
-        <SignIn client={client} demoAccounts={DEMO} />
-      </PageShell>
-    );
-  }
-
-  // Keyed by user, so the next person starts with a fresh tab and filter.
+  if (!user) return <SignInScreen client={client} />;
+  // Keyed by user, so the next person starts with a fresh page and filter.
   return <Workspace key={user.id} client={client} user={user} />;
 }
 
+function SignInScreen({ client }: { client: SessionClient }) {
+  return (
+    <div className="grid flex-1 lg:grid-cols-2">
+      <section className="hidden flex-col justify-between bg-linear-to-br from-primary to-emerald-900 p-12 text-on-primary lg:flex">
+        <span className="flex items-center gap-2.5 text-lg font-bold">
+          <span className="flex size-9 items-center justify-center rounded-xl bg-white/15">
+            M
+          </span>
+          MST Venture
+        </span>
+        <div>
+          <h1 className="text-4xl font-bold tracking-tight">
+            Run every order, in every country.
+          </h1>
+          <p className="mt-3 max-w-md opacity-90">
+            One workspace for the warehouse, dispatch and stock. Each team sees
+            only its own country.
+          </p>
+        </div>
+        <p className="text-sm opacity-70">Staff access only</p>
+      </section>
+      <section className="flex items-center justify-center p-6">
+        <div className="flex w-full max-w-sm flex-col gap-6">
+          <Logo subtitle="Operations portal" />
+          <SignIn client={client} demoAccounts={DEMO} />
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function Workspace({ client, user }: { client: SessionClient; user: User }) {
-  const [tab, setTab] = useState<'orders' | 'stock'>('orders');
-  const [country, setCountry] = useState<CountryCode | 'all'>('all');
+  const [page, setPage] = useState<Page>('overview');
+  const [scope, setScope] = useState<Scope>('all');
+
   const staffRoles = user.roles.filter((r) => r.role !== 'driver');
   const countries: CountryCode[] = staffRoles.some((r) => !r.countryCode)
     ? ['LK', 'QA']
     : [...new Set(staffRoles.flatMap((r) => r.countryCode ?? []))];
 
-  return (
-    <PageShell
-      title="MST Venture Portal"
-      subtitle={`${user.name} · ${countries.map((c) => countryNames[c]).join(' and ') || 'No access'}`}
-    >
-      <nav className="flex flex-wrap gap-2">
-        {(['orders', 'stock'] as const).map((name) => (
-          <Button
-            key={name}
-            variant={tab === name ? 'primary' : 'secondary'}
-            onClick={() => setTab(name)}
-          >
-            {name === 'orders' ? 'Orders' : 'Prices and stock'}
-          </Button>
-        ))}
-        <Button
-          variant="secondary"
-          className="ms-auto"
-          onClick={() => void client.signOut()}
+  const nav = (
+    <nav aria-label="Sections" className="flex gap-1 lg:flex-col">
+      {PAGES.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          aria-current={page === item.id ? 'page' : undefined}
+          onClick={() => setPage(item.id)}
+          className={`flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+            page === item.id
+              ? 'bg-primary-soft text-primary'
+              : 'text-muted hover:bg-surface-muted hover:text-text'
+          }`}
         >
-          Sign out
-        </Button>
-      </nav>
-      {countries.length > 1 ? (
-        <div className="flex flex-wrap gap-2" aria-label="Country">
-          {(['all', ...countries] as const).map((code) => (
-            <Button
-              key={code}
-              variant={country === code ? 'primary' : 'secondary'}
-              onClick={() => setCountry(code)}
-            >
-              {code === 'all' ? 'Both countries' : countryNames[code]}
-            </Button>
-          ))}
-        </div>
-      ) : null}
-      {countries.length === 0 ? (
-        <Alert tone="error" title="This account has no staff access." />
-      ) : tab === 'orders' ? (
-        <Orders client={client} userId={user.id} country={country} />
-      ) : (
-        <Stock client={client} userId={user.id} country={country} />
-      )}
-    </PageShell>
-  );
-}
-
-interface ListProps {
-  client: SessionClient;
-  userId: string;
-  country: CountryCode | 'all';
-}
-
-function Orders({ client, userId, country }: ListProps) {
-  const orders = useLoad(
-    `orders-${userId}`,
-    () => client.call((api) => api.staffOrders()),
-    4_000,
-  );
-  const drivers = useLoad(`drivers-${userId}`, () =>
-    client.call((api) => api.drivers()),
-  );
-  const action = useAction();
-  const act = (request: Parameters<SessionClient['call']>[0]) =>
-    void action.run(async () => {
-      try {
-        await client.call(request);
-      } finally {
-        orders.reload();
-      }
-    });
-
-  if (!orders.data) {
-    return orders.error ? (
-      <Alert tone="error" title={orders.error} />
-    ) : (
-      <Spinner label="Loading orders" />
-    );
-  }
-  const shown = orders.data.orders.filter(
-    (order) => country === 'all' || order.countryCode === country,
-  );
-  const open = shown.filter(
-    (o) => o.status !== 'delivered' && o.status !== 'cancelled',
-  );
-
-  return (
-    <div className="flex flex-col gap-3">
-      <p className="text-sm text-muted">
-        {open.length} open · {shown.length} in total. Updates automatically.
-      </p>
-      {action.error ? <Alert tone="error" title={action.error} /> : null}
-      {shown.length === 0 ? <EmptyState title="No orders yet" /> : null}
-      {shown.map((order) => (
-        <OrderCard key={order.id} order={order}>
-          <OrderActions
-            order={order}
-            drivers={drivers.data?.drivers ?? []}
-            busy={action.busy}
-            act={act}
-          />
-        </OrderCard>
+          {item.icon()}
+          {item.label}
+        </button>
       ))}
-    </div>
+    </nav>
   );
-}
 
-function OrderActions({
-  order,
-  drivers,
-  busy,
-  act,
-}: {
-  order: Order;
-  drivers: Driver[];
-  busy: boolean;
-  act: (request: Parameters<SessionClient['call']>[0]) => void;
-}) {
-  const step = nextStep[order.status];
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {step ? (
-        <>
+    <div className="flex flex-1 flex-col lg:flex-row">
+      <aside className="flex flex-col gap-4 border-b border-border bg-surface p-4 lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:shrink-0 lg:border-e lg:border-b-0 lg:p-5">
+        <div className="flex items-center justify-between">
+          <Logo subtitle="Operations" />
           <Button
-            disabled={busy}
-            onClick={() => act((api) => api.advanceOrder(order.id, step.to))}
+            variant="ghost"
+            size="sm"
+            className="lg:hidden"
+            onClick={() => void client.signOut()}
           >
-            {step.label}
+            Sign out
           </Button>
+        </div>
+        <div className="-mx-1 overflow-x-auto px-1">{nav}</div>
+        <div className="mt-auto hidden flex-col gap-3 rounded-2xl bg-surface-muted p-4 lg:flex">
+          <div>
+            <p className="font-semibold leading-tight">{user.name}</p>
+            <p className="text-xs text-muted">
+              {countries.map((c) => COUNTRY_NAMES[c]).join(' and ') ||
+                'No access'}
+            </p>
+          </div>
           <Button
-            variant="danger"
-            disabled={busy}
-            onClick={() =>
-              act((api) => api.advanceOrder(order.id, 'cancelled'))
-            }
+            variant="secondary"
+            size="sm"
+            onClick={() => void client.signOut()}
           >
-            Cancel
+            Sign out
           </Button>
-        </>
-      ) : null}
-      {order.status === 'ready_for_dispatch' ? (
-        <label className="flex items-center gap-2 text-sm font-medium">
-          Driver
-          <select
-            className="min-h-11 rounded-lg border border-border bg-surface px-3"
-            disabled={busy}
-            value={order.driver?.id ?? ''}
-            onChange={(event) => {
-              const driverId = event.target.value;
-              if (driverId) {
-                act((api) => api.assignDriver(order.id, driverId));
-              }
-            }}
-          >
-            <option value="">Assign a driver</option>
-            {drivers
-              .filter((driver) => driver.countryCode === order.countryCode)
-              .map((driver) => (
-                <option key={driver.id} value={driver.id}>
-                  {driver.name}
-                </option>
+        </div>
+      </aside>
+
+      <main className="flex min-w-0 flex-1 flex-col gap-5 p-4 sm:p-6 lg:p-8">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-bold tracking-tight">
+            {PAGES.find((p) => p.id === page)?.label}
+          </h1>
+          {countries.length > 1 ? (
+            <div
+              role="group"
+              aria-label="Country"
+              className="flex rounded-xl border border-border bg-surface p-1"
+            >
+              {(['all', ...countries] as const).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  aria-pressed={scope === code}
+                  onClick={() => setScope(code)}
+                  className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
+                    scope === code
+                      ? 'bg-primary text-on-primary'
+                      : 'text-muted hover:text-text'
+                  }`}
+                >
+                  {code === 'all' ? 'Both countries' : COUNTRY_NAMES[code]}
+                </button>
               ))}
-          </select>
-        </label>
-      ) : null}
-      {order.status === 'delivery_failed' ? (
-        <>
-          <span className="text-sm text-muted">
-            {order.history.at(-1)?.note ?? statusLabels[order.status]}
-          </span>
-          <Button
-            disabled={busy}
-            onClick={() => act((api) => api.redispatchOrder(order.id))}
-          >
-            Send out again
-          </Button>
-        </>
-      ) : null}
+            </div>
+          ) : null}
+        </header>
+
+        {countries.length === 0 ? (
+          <Alert tone="error" title="This account has no staff access." />
+        ) : page === 'overview' ? (
+          <Overview
+            client={client}
+            userId={user.id}
+            scope={scope}
+            open={setPage}
+          />
+        ) : page === 'orders' ? (
+          <OrdersView client={client} userId={user.id} scope={scope} />
+        ) : (
+          <StockView client={client} userId={user.id} scope={scope} />
+        )}
+      </main>
     </div>
-  );
-}
-
-function Stock({ client, userId, country }: ListProps) {
-  const stock = useLoad(
-    `stock-${userId}`,
-    () => client.call((api) => api.stock()),
-    8_000,
-  );
-
-  if (!stock.data) {
-    return stock.error ? (
-      <Alert tone="error" title={stock.error} />
-    ) : (
-      <Spinner label="Loading stock" />
-    );
-  }
-
-  return (
-    <ul className="flex flex-col gap-3">
-      {stock.data.items
-        .filter((item) => country === 'all' || item.countryCode === country)
-        .map((item) => (
-          <li key={item.id}>
-            <StockRow client={client} item={item} reload={stock.reload} />
-          </li>
-        ))}
-    </ul>
-  );
-}
-
-function StockRow({
-  client,
-  item,
-  reload,
-}: {
-  client: SessionClient;
-  item: StockItem;
-  reload: () => void;
-}) {
-  const [price, setPrice] = useState<string>();
-  const [received, setReceived] = useState('');
-  const action = useAction();
-  const save = (change: Parameters<SessionClient['api']['updateStock']>[1]) =>
-    action.run(async () => {
-      await client.call((api) => api.updateStock(item.id, change));
-      setPrice(undefined);
-      setReceived('');
-      reload();
-    });
-  const newPrice = price === undefined ? undefined : parseMoney(price);
-  const change = /^-?\d+$/.test(received) ? Number(received) : 0;
-
-  return (
-    <Card>
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="font-semibold">
-            {item.name}{' '}
-            <span className="text-sm text-muted">
-              {countryNames[item.countryCode]} · {item.sku}
-            </span>
-          </p>
-          <Badge tone={item.isAvailable ? 'success' : 'neutral'}>
-            {item.isAvailable ? 'On sale' : 'Hidden'}
-          </Badge>
-        </div>
-        <p className="text-sm text-muted">
-          {formatMoney(item.price, item.currency)} · {item.available} free ·{' '}
-          {item.reserved} held for orders
-        </p>
-        <div className="flex flex-wrap items-end gap-2">
-          <TextField
-            label={`Price (${item.currency})`}
-            inputMode="decimal"
-            value={price ?? moneyInput(item.price)}
-            onChange={(event) => setPrice(event.target.value)}
-          />
-          <Button
-            variant="secondary"
-            disabled={action.busy || !newPrice}
-            onClick={() => void save({ price: newPrice })}
-          >
-            Save price
-          </Button>
-          <TextField
-            label="Add or remove stock"
-            inputMode="numeric"
-            placeholder="10 or -2"
-            value={received}
-            onChange={(event) => setReceived(event.target.value)}
-          />
-          <Button
-            variant="secondary"
-            disabled={action.busy || change === 0}
-            onClick={() =>
-              void save({
-                stockChange: change,
-                reason: change > 0 ? 'stock received' : 'stock removed',
-              })
-            }
-          >
-            Update stock
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={action.busy}
-            onClick={() => void save({ isAvailable: !item.isAvailable })}
-          >
-            {item.isAvailable ? 'Hide' : 'Put on sale'}
-          </Button>
-        </div>
-        {action.error ? <Alert tone="error" title={action.error} /> : null}
-      </div>
-    </Card>
   );
 }

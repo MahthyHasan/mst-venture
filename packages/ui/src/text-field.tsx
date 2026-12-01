@@ -21,7 +21,7 @@ export function TextField({
   const message = error ?? hint;
 
   return (
-    <div className="flex flex-col gap-1 text-start">
+    <div className="flex flex-col gap-1.5 text-start">
       <label htmlFor={inputId} className="text-sm font-medium">
         {label}
       </label>
@@ -30,9 +30,9 @@ export function TextField({
         aria-invalid={error ? true : undefined}
         aria-describedby={message ? messageId : undefined}
         className={cx(
-          'min-h-11 rounded-lg border bg-surface px-3 text-base',
+          'min-h-11 rounded-xl border bg-surface px-3.5 text-base placeholder:text-muted/70',
           'focus-visible:outline-2 focus-visible:outline-primary',
-          error ? 'border-danger' : 'border-border',
+          error ? 'border-danger' : 'border-border hover:border-muted',
           className,
         )}
         {...props}

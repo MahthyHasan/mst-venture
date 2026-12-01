@@ -15,6 +15,10 @@ const tones: Record<OrderStatus, Tone> = {
   cancelled: 'neutral',
 };
 
+export function StatusBadge({ status }: { status: OrderStatus }) {
+  return <Badge tone={tones[status]}>{statusLabels[status]}</Badge>;
+}
+
 const payment = (order: Order) => {
   const method =
     order.paymentMethod === 'test_card' ? 'Test card' : 'Cash on delivery';

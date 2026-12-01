@@ -2,17 +2,29 @@ import type { ComponentProps } from 'react';
 import { cx } from './cx.js';
 
 const variants = {
-  primary: 'bg-primary text-on-primary hover:bg-primary-hover',
-  secondary: 'border border-border bg-surface text-text hover:border-primary',
-  danger: 'border border-danger bg-danger-soft text-danger',
+  primary:
+    'bg-primary text-on-primary shadow-sm hover:bg-primary-hover active:scale-[0.98]',
+  secondary:
+    'border border-border bg-surface text-text hover:border-primary hover:text-primary',
+  ghost: 'text-text hover:bg-surface-muted',
+  danger:
+    'border border-danger/40 bg-danger-soft text-danger hover:border-danger',
+} as const;
+
+const sizes = {
+  sm: 'min-h-9 px-3 text-sm',
+  md: 'min-h-11 px-4 text-sm',
+  lg: 'min-h-12 px-6 text-base',
 } as const;
 
 export type ButtonProps = ComponentProps<'button'> & {
   variant?: keyof typeof variants;
+  size?: keyof typeof sizes;
 };
 
 export function Button({
   variant = 'primary',
+  size = 'md',
   type = 'button',
   className,
   ...props
@@ -21,10 +33,10 @@ export function Button({
     <button
       type={type}
       className={cx(
-        // At least 44px tall, so it is easy to tap on a phone.
-        'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold',
+        'inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
         'disabled:cursor-not-allowed disabled:opacity-50',
+        sizes[size],
         variants[variant],
         className,
       )}

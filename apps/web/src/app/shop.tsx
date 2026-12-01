@@ -1,45 +1,34 @@
 'use client';
 
-import type {
-  CountryCode,
-  PaymentMethod,
-  Product,
-  Quote,
-} from '@mst/contracts';
+import type { Product } from '@mst/contracts';
 import {
-  Alert,
-  Badge,
   Button,
-  Card,
+  Drawer,
   EmptyState,
-  formatMoney,
-  OrderCard,
-  PageShell,
+  Icon,
+  Logo,
   SignIn,
   Spinner,
-  TextField,
-  useAction,
   useIsBrowser,
   useLoad,
   useSession,
   useStored,
-  type SessionClient,
 } from '@mst/ui';
 import { useState } from 'react';
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
-const DEMO =
-  process.env.NODE_ENV === 'production'
-    ? []
-    : [{ label: 'Buyer', email: 'buyer@demo.test' }];
-
-interface Destination {
-  country: CountryCode;
-  area: string;
-}
-/** One cart per market: items never move between countries. */
-type Carts = Partial<Record<CountryCode, Record<string, number>>>;
-type View = 'shop' | 'checkout' | 'orders';
+import { CartDrawer } from './cart';
+import { Catalog } from './catalog';
+import { Checkout } from './checkout';
+import { DestinationPicker } from './destination';
+import { MyOrders } from './orders';
+import {
+  API_URL,
+  COUNTRY_NAMES,
+  DEMO_BUYER,
+  type Carts,
+  type Destination,
+  type SetCart,
+  type View,
+} from './shop-types';
 
 export function Shop() {
   const isBrowser = useIsBrowser();
@@ -48,499 +37,308 @@ export function Shop() {
     useStored<Destination>('mst-destination');
   const [carts, setCarts] = useStored<Carts>('mst-carts');
   const [view, setView] = useState<View>('shop');
-
-  if (!isBrowser) {
-    return (
-      <PageShell title="MST Venture">
-        <Spinner label="Loading" />
-      </PageShell>
-    );
-  }
-
-  const cart = (destination && carts?.[destination.country]) || {};
-  const setCart = (next: Record<string, number>) => {
-    if (destination) setCarts({ ...carts, [destination.country]: next });
-  };
-  const count = Object.values(cart).reduce((sum, n) => sum + n, 0);
-
-  return (
-    <PageShell
-      title="MST Venture"
-      subtitle="Shop where the delivery goes, from anywhere"
-    >
-      <nav className="flex flex-wrap items-center gap-2">
-        <Button
-          variant={view === 'shop' ? 'primary' : 'secondary'}
-          onClick={() => setView('shop')}
-        >
-          Shop
-        </Button>
-        <Button
-          variant={view === 'checkout' ? 'primary' : 'secondary'}
-          onClick={() => setView('checkout')}
-        >
-          Cart ({count})
-        </Button>
-        <Button
-          variant={view === 'orders' ? 'primary' : 'secondary'}
-          onClick={() => setView('orders')}
-        >
-          My orders
-        </Button>
-        {user ? (
-          <span className="ms-auto flex items-center gap-2 text-sm text-muted">
-            {user.name}
-            <Button variant="secondary" onClick={() => void client.signOut()}>
-              Sign out
-            </Button>
-          </span>
-        ) : null}
-      </nav>
-
-      <DestinationPicker
-        client={client}
-        destination={destination}
-        onChange={setDestination}
-      />
-
-      {view === 'orders' ? (
-        user ? (
-          <MyOrders key={user.id} client={client} userId={user.id} />
-        ) : (
-          <SignIn client={client} canRegister demoAccounts={DEMO} />
-        )
-      ) : !destination?.area ? (
-        <EmptyState title="Choose where to deliver">
-          The destination decides the products, prices and currency.
-        </EmptyState>
-      ) : view === 'shop' ? (
-        <Products
-          client={client}
-          country={destination.country}
-          cart={cart}
-          setCart={setCart}
-          goToCart={() => setView('checkout')}
-        />
-      ) : (
-        <Checkout
-          key={`${destination.country}-${destination.area}`}
-          client={client}
-          signedIn={Boolean(user)}
-          destination={destination}
-          cart={cart}
-          setCart={setCart}
-          done={() => {
-            setCart({});
-            setView('orders');
-          }}
-        />
-      )}
-    </PageShell>
-  );
-}
-
-function DestinationPicker({
-  client,
-  destination,
-  onChange,
-}: {
-  client: SessionClient;
-  destination: Destination | undefined;
-  onChange: (next: Destination) => void;
-}) {
-  const markets = useLoad('markets', () => client.api.markets());
+  const [panel, setPanel] = useState<'cart' | 'destination' | 'account'>();
+  const [products, setProducts] = useState<Product[]>([]);
   const areas = useLoad(`areas-${destination?.country}`, async () =>
     destination ? client.api.areas(destination.country) : { areas: [] },
   );
 
-  if (markets.error) return <Alert tone="error" title={markets.error} />;
-  if (!markets.data) return <Spinner label="Loading destinations" />;
-
-  return (
-    <Card>
-      <div className="flex flex-col gap-3">
-        <h2 className="font-semibold">Deliver to</h2>
-        <div className="flex flex-wrap gap-2">
-          {markets.data.markets
-            .filter((market) => market.isEnabled)
-            .map((market) => (
-              <Button
-                key={market.countryCode}
-                variant={
-                  destination?.country === market.countryCode
-                    ? 'primary'
-                    : 'secondary'
-                }
-                aria-pressed={destination?.country === market.countryCode}
-                onClick={() =>
-                  onChange({ country: market.countryCode, area: '' })
-                }
-              >
-                {market.name} ({market.currency})
-              </Button>
-            ))}
-        </div>
-        {destination ? (
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            Delivery area
-            <select
-              className="min-h-11 rounded-lg border border-border bg-surface px-3 text-base"
-              value={destination.area}
-              onChange={(event) =>
-                onChange({ ...destination, area: event.target.value })
-              }
-            >
-              <option value="">Choose an area</option>
-              {areas.data?.areas.map((area) => (
-                <option key={area.code} value={area.code}>
-                  {area.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
+  if (!isBrowser) {
+    return (
+      <div className="flex flex-1 items-center justify-center">
+        <Spinner label="Loading" />
       </div>
-    </Card>
-  );
-}
+    );
+  }
 
-function Quantity({
-  product,
-  cart,
-  setCart,
-}: {
-  product: Product;
-  cart: Record<string, number>;
-  setCart: (next: Record<string, number>) => void;
-}) {
-  const current = cart[product.id] ?? 0;
-  const set = (value: number) => {
-    const next = { ...cart, [product.id]: value };
-    if (value <= 0) delete next[product.id];
-    setCart(next);
+  const cart = (destination && carts?.[destination.country]) || {};
+  const setCart: SetCart = (next) => {
+    if (!destination) return;
+    const { country } = destination;
+    setCarts((all) => {
+      const current = all?.[country] ?? {};
+      return {
+        ...all,
+        [country]: typeof next === 'function' ? next(current) : next,
+      };
+    });
   };
-
-  if (product.inStock === 0) return <Badge>Sold out</Badge>;
-  if (current === 0) return <Button onClick={() => set(1)}>Add</Button>;
-  return (
-    <div className="flex items-center gap-2">
-      <Button
-        variant="secondary"
-        aria-label={`Remove one ${product.name}`}
-        onClick={() => set(current - 1)}
-      >
-        −
-      </Button>
-      <span className="min-w-6 text-center font-semibold">{current}</span>
-      <Button
-        variant="secondary"
-        aria-label={`Add one ${product.name}`}
-        disabled={current >= Math.min(product.inStock, 99)}
-        onClick={() => set(current + 1)}
-      >
-        +
-      </Button>
-    </div>
-  );
-}
-
-function Products({
-  client,
-  country,
-  cart,
-  setCart,
-  goToCart,
-}: {
-  client: SessionClient;
-  country: CountryCode;
-  cart: Record<string, number>;
-  setCart: (next: Record<string, number>) => void;
-  goToCart: () => void;
-}) {
-  const [search, setSearch] = useState('');
-  const { data, error } = useLoad(
-    `products-${country}`,
-    () => client.api.products(country),
-    10_000,
-  );
-
-  if (!data) {
-    return error ? (
-      <Alert tone="error" title={error} />
-    ) : (
-      <Spinner label="Loading products" />
-    );
-  }
-  const term = search.trim().toLowerCase();
-  const found = data.products.filter((product) =>
-    `${product.name} ${product.nameAr} ${product.category}`
-      .toLowerCase()
-      .includes(term),
-  );
+  const count = Object.values(cart).reduce((sum, n) => sum + n, 0);
+  const areaName =
+    areas.data?.areas.find((a) => a.code === destination?.area)?.name ?? '';
+  const ready = Boolean(destination?.area);
+  const close = () => setPanel(undefined);
 
   return (
-    <div className="flex flex-col gap-3">
-      <TextField
-        label="Search products"
-        type="search"
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-      />
-      {found.length === 0 ? <EmptyState title="No products found" /> : null}
-      <ul className="grid gap-3 sm:grid-cols-2">
-        {found.map((product) => (
-          <li key={product.id}>
-            <Card>
-              <div className="flex items-center gap-3">
-                <span aria-hidden="true" className="text-4xl">
-                  {product.icon}
-                </span>
-                <div className="flex-1">
-                  <p className="font-semibold">{product.name}</p>
-                  <p lang="ar" dir="rtl" className="text-sm text-muted">
-                    {product.nameAr}
-                  </p>
-                  <p className="text-sm text-muted">
-                    {product.unit} · {product.category}
-                  </p>
-                  <p className="font-semibold text-primary">
-                    {formatMoney(product.price, product.currency)}
-                  </p>
-                  {product.inStock > 0 && product.inStock <= 5 ? (
-                    <Badge tone="warning">Only {product.inStock} left</Badge>
-                  ) : null}
-                </div>
-                <Quantity product={product} cart={cart} setCart={setCart} />
-              </div>
-            </Card>
-          </li>
-        ))}
-      </ul>
-      {Object.keys(cart).length > 0 ? (
-        <Button onClick={goToCart}>Review cart</Button>
-      ) : null}
-    </div>
-  );
-}
-
-function Totals({ quote }: { quote: Quote }) {
-  const money = (amount: number) => formatMoney(amount, quote.currency);
-  return (
-    <Card>
-      <ul>
-        {quote.lines.map((line) => (
-          <li key={line.productId} className="flex justify-between gap-3">
-            <span>
-              {line.quantity} × {line.name}
-            </span>
-            <span>{money(line.lineTotal)}</span>
-          </li>
-        ))}
-        <li className="flex justify-between gap-3 text-muted">
-          <span>Delivery</span>
-          <span>{money(quote.totals.deliveryFee)}</span>
-        </li>
-        <li className="flex justify-between gap-3 text-lg font-semibold">
-          <span>Total</span>
-          <span>{money(quote.totals.grandTotal)}</span>
-        </li>
-      </ul>
-    </Card>
-  );
-}
-
-function Checkout({
-  client,
-  signedIn,
-  destination,
-  cart,
-  setCart,
-  done,
-}: {
-  client: SessionClient;
-  signedIn: boolean;
-  destination: Destination;
-  cart: Record<string, number>;
-  setCart: (next: Record<string, number>) => void;
-  done: () => void;
-}) {
-  const items = Object.entries(cart).map(([productId, quantity]) => ({
-    productId,
-    quantity,
-  }));
-  const quote = useLoad(`quote-${JSON.stringify([destination, items])}`, () =>
-    items.length
-      ? client.api.quote(destination.country, {
-          areaCode: destination.area,
-          items,
-        })
-      : Promise.resolve(undefined),
-  );
-  const [form, setForm] = useState({
-    name: '',
-    phone: destination.country === 'LK' ? '+94' : '+974',
-    address: '',
-    instructions: '',
-  });
-  const [payment, setPayment] = useState<PaymentMethod>('cash_on_delivery');
-  // The same key for every attempt at this order, so it is created once.
-  const [attempt] = useState(() => crypto.randomUUID());
-  const { busy, error, run } = useAction();
-  const field = (name: keyof typeof form) => ({
-    value: form[name],
-    onChange: (event: { target: { value: string } }) =>
-      setForm({ ...form, [name]: event.target.value }),
-  });
-
-  if (items.length === 0) return <EmptyState title="Your cart is empty" />;
-
-  return (
-    <div className="flex flex-col gap-3">
-      {quote.error ? (
-        <>
-          <Alert tone="error" title={quote.error} />
-          <Button variant="secondary" onClick={() => setCart({})}>
-            Empty the cart
-          </Button>
-        </>
-      ) : quote.data ? (
-        <Totals quote={quote.data} />
-      ) : (
-        <Spinner label="Calculating the total" />
-      )}
-
-      {!signedIn ? (
-        <SignIn client={client} canRegister demoAccounts={DEMO} />
-      ) : (
-        <Card>
-          <form
-            className="flex flex-col gap-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const total = quote.data?.totals.grandTotal;
-              if (total === undefined) return;
-              void run(async () => {
-                await client.call((api) =>
-                  api.checkout({
-                    countryCode: destination.country,
-                    areaCode: destination.area,
-                    items,
-                    recipient: {
-                      name: form.name,
-                      phone: form.phone,
-                      instructions: form.instructions || undefined,
-                    },
-                    addressLine: form.address,
-                    paymentMethod: payment,
-                    expectedTotal: total,
-                    idempotencyKey: attempt,
-                  }),
-                );
-                done();
-              });
-            }}
+    <>
+      <header className="sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:h-16 sm:flex-nowrap sm:py-0">
+          <button
+            type="button"
+            onClick={() => setView('shop')}
+            aria-label="MST Venture home"
           >
-            <h2 className="font-semibold">Who receives it?</h2>
-            <TextField label="Recipient name" required {...field('name')} />
-            <TextField
-              label="Recipient phone"
-              type="tel"
-              hint="With the country code"
-              required
-              {...field('phone')}
-            />
-            <TextField label="Street address" required {...field('address')} />
-            <TextField
-              label="Delivery instructions (optional)"
-              {...field('instructions')}
-            />
-            <fieldset className="flex flex-col gap-2">
-              <legend className="font-semibold">Payment</legend>
-              {(
-                [
-                  ['cash_on_delivery', 'Cash on delivery'],
-                  [
-                    'test_card',
-                    'Test card (demonstration: nothing is charged)',
-                  ],
-                ] as const
-              ).map(([value, label]) => (
-                <label key={value} className="flex min-h-11 items-center gap-2">
-                  <input
-                    type="radio"
-                    name="payment"
-                    checked={payment === value}
-                    onChange={() => setPayment(value)}
-                  />
-                  {label}
-                </label>
-              ))}
-            </fieldset>
-            {error ? <Alert tone="error" title={error} /> : null}
-            <Button type="submit" disabled={busy || !quote.data}>
-              {busy ? 'Placing the order' : 'Place order'}
-            </Button>
-          </form>
-        </Card>
-      )}
-    </div>
-  );
-}
-
-function MyOrders({
-  client,
-  userId,
-}: {
-  client: SessionClient;
-  userId: string;
-}) {
-  const orders = useLoad(
-    `my-orders-${userId}`,
-    () => client.call((api) => api.myOrders()),
-    4_000,
-  );
-  const action = useAction();
-
-  if (!orders.data) {
-    return orders.error ? (
-      <Alert tone="error" title={orders.error} />
-    ) : (
-      <Spinner label="Loading your orders" />
-    );
-  }
-  if (orders.data.orders.length === 0) {
-    return <EmptyState title="No orders yet" />;
-  }
-
-  return (
-    <div className="flex flex-col gap-3">
-      {action.error ? <Alert tone="error" title={action.error} /> : null}
-      {orders.data.orders.map((order) => (
-        <OrderCard key={order.id} order={order} showHistory>
-          {order.status !== 'delivered' && order.status !== 'cancelled' ? (
-            <Alert
-              tone="success"
-              title={`Delivery code: ${order.deliveryCode}`}
+            <Logo />
+          </button>
+          <button
+            type="button"
+            onClick={() => setPanel('destination')}
+            className="order-3 flex w-full min-w-0 items-center gap-2 rounded-xl border border-border px-3 py-1.5 text-start hover:border-primary sm:order-none sm:ms-2 sm:w-auto"
+          >
+            {Icon.pin({ className: 'shrink-0 text-primary' })}
+            <span className="min-w-0 leading-tight">
+              <span className="block text-xs text-muted">Deliver to</span>
+              <span className="block truncate text-sm font-semibold">
+                {ready && destination
+                  ? `${areaName || '…'}, ${COUNTRY_NAMES[destination.country]}`
+                  : 'Choose destination'}
+              </span>
+            </span>
+            {Icon.chevronDown({ className: 'shrink-0 text-muted' })}
+          </button>
+          <nav
+            aria-label="Main"
+            className="ms-auto flex items-center gap-1 sm:gap-2"
+          >
+            <Button
+              variant={view === 'orders' ? 'secondary' : 'ghost'}
+              size="sm"
+              aria-label="My orders"
+              onClick={() => setView('orders')}
             >
-              The recipient gives this code to the driver.
-            </Alert>
-          ) : null}
-          {order.status === 'confirmed' ? (
+              <span className="hidden sm:inline">My orders</span>
+              <span className="sm:hidden">{Icon.list()}</span>
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={user ? `Account of ${user.name}` : 'Sign in'}
+              onClick={() => setPanel('account')}
+            >
+              {Icon.user()}
+              <span className="hidden max-w-28 truncate sm:inline">
+                {user ? user.name : 'Sign in'}
+              </span>
+            </Button>
+            <Button
+              size="sm"
+              aria-label={`Cart, ${count} items`}
+              disabled={!ready}
+              onClick={() => setPanel('cart')}
+            >
+              {Icon.cart()}
+              <span>{count}</span>
+            </Button>
+          </nav>
+        </div>
+      </header>
+
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-6">
+        {view === 'orders' ? (
+          <>
+            <h1 className="text-2xl font-bold">Your orders</h1>
+            {user ? (
+              <MyOrders key={user.id} client={client} userId={user.id} />
+            ) : (
+              <EmptyState title="Sign in to see your orders">
+                <Button className="mt-3" onClick={() => setPanel('account')}>
+                  Sign in
+                </Button>
+              </EmptyState>
+            )}
+          </>
+        ) : !ready || !destination ? (
+          <Welcome
+            client={client}
+            destination={destination}
+            onChange={setDestination}
+          />
+        ) : view === 'checkout' ? (
+          <>
+            <h1 className="text-2xl font-bold">Checkout</h1>
+            <Checkout
+              key={`${destination.country}-${destination.area}`}
+              client={client}
+              user={user}
+              destination={destination}
+              areaName={areaName}
+              cart={cart}
+              setCart={setCart}
+              products={products}
+              needSignIn={() => setPanel('account')}
+              done={() => {
+                setCart({});
+                setView('orders');
+              }}
+            />
+          </>
+        ) : (
+          <>
+            <div className="rounded-2xl bg-primary px-5 py-4 text-on-primary sm:flex sm:items-center sm:justify-between">
+              <div>
+                <h1 className="text-xl font-bold">
+                  Shopping for {areaName || 'your destination'},{' '}
+                  {COUNTRY_NAMES[destination.country]}
+                </h1>
+                <p className="text-sm opacity-90">
+                  Local stock, local prices, delivered by a local driver.
+                </p>
+              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="mt-3 sm:mt-0"
+                onClick={() => setPanel('destination')}
+              >
+                Change destination
+              </Button>
+            </div>
+            <Catalog
+              client={client}
+              country={destination.country}
+              cart={cart}
+              setCart={setCart}
+              onProducts={setProducts}
+            />
+          </>
+        )}
+      </main>
+
+      <footer className="border-t border-border bg-surface">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-sm text-muted">
+          <Logo subtitle="Groceries for home, from anywhere" />
+          <p>Delivering in Sri Lanka and Qatar · © MST Venture</p>
+        </div>
+      </footer>
+
+      <Drawer
+        open={panel === 'destination'}
+        onClose={close}
+        title="Where should we deliver?"
+        side="center"
+      >
+        <DestinationPicker
+          client={client}
+          destination={destination}
+          onChange={(next) => {
+            setDestination(next);
+            close();
+          }}
+        />
+      </Drawer>
+
+      <CartDrawer
+        open={panel === 'cart'}
+        onClose={close}
+        client={client}
+        destination={ready ? destination : undefined}
+        cart={cart}
+        setCart={setCart}
+        products={products}
+        checkout={() => setView('checkout')}
+      />
+
+      <Drawer
+        open={panel === 'account'}
+        onClose={close}
+        title={user ? 'Your account' : 'Sign in'}
+        side="center"
+      >
+        {user ? (
+          <div className="flex flex-col gap-4">
+            <div>
+              <p className="text-lg font-semibold">{user.name}</p>
+              <p className="text-sm text-muted">{user.email ?? user.phone}</p>
+            </div>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setView('orders');
+                close();
+              }}
+            >
+              My orders
+            </Button>
             <Button
               variant="danger"
-              disabled={action.busy}
-              onClick={() =>
-                void action.run(async () => {
-                  await client.call((api) => api.cancelOrder(order.id));
-                  orders.reload();
-                })
-              }
+              onClick={() => {
+                void client.signOut();
+                close();
+              }}
             >
-              Cancel order
+              Sign out
             </Button>
-          ) : null}
-        </OrderCard>
-      ))}
+          </div>
+        ) : (
+          <SignIn client={client} canRegister demoAccounts={DEMO_BUYER} />
+        )}
+      </Drawer>
+    </>
+  );
+}
+
+function Welcome({
+  client,
+  destination,
+  onChange,
+}: {
+  client: Parameters<typeof DestinationPicker>[0]['client'];
+  destination: Destination | undefined;
+  onChange: (next: Destination) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-8">
+      <section className="rounded-3xl bg-linear-to-br from-primary to-emerald-800 px-6 py-10 text-on-primary sm:px-10 sm:py-14">
+        <h1 className="max-w-2xl text-3xl font-bold tracking-tight sm:text-5xl">
+          Send groceries home, from anywhere.
+        </h1>
+        <p className="mt-3 max-w-xl text-base opacity-90 sm:text-lg">
+          Choose where the delivery goes. We show that country&rsquo;s products
+          and prices, and a local team delivers to the door.
+        </p>
+      </section>
+
+      <section className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
+        <h2 className="mb-4 text-xl font-bold">Start with the destination</h2>
+        <DestinationPicker
+          client={client}
+          destination={destination}
+          onChange={onChange}
+        />
+      </section>
+
+      <ul className="grid gap-4 sm:grid-cols-3">
+        {[
+          [
+            Icon.tag,
+            'Local stock, local prices',
+            'Products and currency match the country you deliver to.',
+          ],
+          [
+            Icon.truck,
+            'Delivered by local drivers',
+            'Our own team in each country brings it to the door.',
+          ],
+          [
+            Icon.shield,
+            'Order with confidence',
+            'Pay on delivery, and track every step of the order.',
+          ],
+        ].map(([icon, title, text]) => (
+          <li
+            key={title as string}
+            className="flex gap-3 rounded-2xl border border-border bg-surface p-4"
+          >
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
+              {(icon as typeof Icon.tag)()}
+            </span>
+            <span>
+              <span className="block font-semibold">{title as string}</span>
+              <span className="block text-sm text-muted">{text as string}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

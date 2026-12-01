@@ -59,7 +59,16 @@ export function useStored<T>(key: string) {
   );
   const value = useMemo(() => parse<T>(raw), [raw]);
   const set = useCallback(
-    (next: T | undefined) => writeStored(key, next),
+    (next: T | undefined | ((current: T | undefined) => T | undefined)) => {
+      // Reads the saved value again, so quick changes never overwrite each other.
+      const current = parse<T>(localStorage.getItem(key));
+      writeStored(
+        key,
+        typeof next === 'function'
+          ? (next as (current: T | undefined) => T | undefined)(current)
+          : next,
+      );
+    },
     [key],
   );
   return [value, set] as const;
