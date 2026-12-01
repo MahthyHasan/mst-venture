@@ -52,6 +52,12 @@ Every staff action that changes orders, stock, prices or products, and every sig
 - The outbox is in MongoDB, not Redis. An event is retried with growing delays (30 s, 1 min, 2 min ... up to 1 h) and after 6 attempts becomes *failed*; admins see these in *Inventory > Background work* and can try them again. A worker that stops mid-event loses its 60 s claim and another run takes the event over. Handlers must therefore be safe to run twice.
 - Customer messages (email, SMS) are not sent yet (P5-15); events are recorded as handled.
 
+## Discount codes, carts and analytics
+
+- A discount code works in one country and is worked out by the server; the browser only shows the answer. Limits are enforced when the order is placed, so simultaneous orders cannot exceed them. Cancelling an order gives its use back. Pausing a code stops new use at once; past orders keep the discount they had.
+- Signed-in customers' carts are stored per country in `carts`; they hold product and quantity only, never prices.
+- `NEXT_PUBLIC_SITE_URL` must be the public address of the website (sitemap and page previews). `NEXT_PUBLIC_ANALYTICS_URL` is optional: with it, shopping events are sent there after a visitor agrees. Events hold product, order number and amounts only. Review the wording of the consent banner and the privacy policy with a lawyer before launch.
+
 ## Local services
 
 ```bash

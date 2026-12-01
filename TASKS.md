@@ -15,12 +15,12 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
 
 | Area | In the demonstration | Still open in the task list |
 |---|---|---|
-| Interface (P0-11, P4, P1-10) | Storefront in the client template style with all its customer pages (home, shop with filters, product, cart, checkout, order tracking, account with saved addresses, wishlist, compare, sign-in and password reset, about, contact, FAQ, blog, policies), staff portal with dashboard, mobile driver app | Arabic storefront, legal text review, the template's own photography (needs its licence) |
+| Interface (P0-11, P4, P1-10) | Storefront in the client template style with all its customer pages (home, shop with filters, product, cart, checkout, order tracking, account with saved addresses, wishlist, compare, sign-in and password reset, about, contact, FAQ, blog, policies), staff portal with dashboard, mobile driver app | Full Arabic wording (only the shell and cart are translated), legal text review, the template's own photography (needs its licence) |
 | Roles and country scope (P1-04 to P1-09) | Fixed roles, country limits on every staff action, team invitations and suspension, two-step sign-in, markets, branches and warehouses, tested | Branch scope for stock |
 | Delivery areas (P2-03, P2-04) | Named areas with a fee, delivery zones drawn as outlines with their own fee, free-delivery rule and slots with capacity | Choosing a slot at checkout (P5-02), a map to draw zones on |
 | Catalog (P2-05 to P2-13) | Products with categories, brands, variants, descriptions, Arabic texts, tax, price history, CSV import and search, per-market price and availability, stock | Resized images (P2-07), a maps provider (P2-02) |
 | Inventory (P3-01, P3-03) | Batches and expiry, FEFO, reserve, cancel, deliver, adjustments with approval, transfers, purchasing, alerts, no overselling | Orders are filled from one warehouse each (the zone's or the country default) |
-| Storefront and checkout (P4, P5) | Destination, cart per market, server pricing, cash and test-card orders | Real payments, webhooks, refunds, coupons, notifications |
+| Storefront and checkout (P4, P5) | Destination, saved cart per market, discount codes, server pricing, cash and test-card orders | Real payments, webhooks, refunds, notifications |
 | Fulfilment and delivery (P6, P7) | Status steps, driver assignment, code and cash proof | Pick lists, substitutions, offline, location, photos |
 
 ## Progress summary
@@ -31,7 +31,7 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
 | P1 | Identity, access and markets | 11 | 20 | 4-7 | Done (11 of 11; auth changes await line-by-line review) |
 | P2 | Addresses, zones and catalog | 13 | 25 | 8-12 | In progress (11 of 13; open: P2-02 maps provider, P2-07 resized images) |
 | P3 | Inventory and procurement | 12 | 20 | 13-16 | Done (12 of 12) |
-| P4 | Storefront and cart | 11 | 25 | 17-21 | Not started |
+| P4 | Storefront and cart | 11 | 25 | 17-21 | In progress (8 of 11; open: P4-01 per-language addresses and full Arabic wording, P4-10 analytics tool, P4-11 Playwright) |
 | P5 | Checkout, orders and payments | 17 | 35 | 22-28 | Not started |
 | P6 | Fulfilment | 6 | 15 | 29-31 | Not started |
 | P7 | Delivery and driver web app | 12 | 25 | 32-36 | Not started |
@@ -289,37 +289,47 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
 - [ ] **P4-01 · Website shell and languages** (3 d)
   Layout, navigation, English and Arabic routing, right-to-left, local number and date formats.
   *Done when:* switching language keeps the current page.
-- [ ] **P4-02 · Destination selector** (2 d)
+  *Status:* partly done, so left open: the language switch (English and Arabic) keeps the current page, sets the page direction (right to left for Arabic, mirrored layout) and formats prices and dates for the language. Not done: separate addresses per language (`/ar/...`; the choice is kept in the browser instead), and Arabic wording only covers the header, footer, cart, destination picker and consent banner. The Arabic has not been reviewed by a native speaker (B-07).
+- [x] **P4-02 · Destination selector** (2 d)
   Guests pick country and area; signed-in buyers pick a saved address.
   *Done when:* catalog and currency follow the destination.
-- [ ] **P4-03 · Account pages** (3 d)
+  *Status:* done: country and area, or (when signed in) a saved address; catalog, prices and currency follow the destination.
+- [x] **P4-03 · Account pages** (3 d)
   Register, login, reset, profile, addresses and recipients.
   *Done when:* all account journeys work.
-- [ ] **P4-04 · Home and category pages** (3 d)
+  *Status:* done: register, sign-in, reset by code, profile, saved addresses with recipient and location, verification of email and phone.
+- [x] **P4-04 · Home and category pages** (3 d)
   Featured items, category browsing and paged product lists with stock state.
   *Done when:* loading, empty and error states exist.
-- [ ] **P4-05 · Search and filter screens** (2 d)
+  *Status:* done: home with featured items and category tiles, a page for each category (`/category/Dairy`), paged lists with stock state, and loading, empty and error states.
+- [x] **P4-05 · Search and filter screens** (2 d)
   Search box, filters and sorting.
   *Done when:* filters survive refresh through the page address.
-- [ ] **P4-06 · Product page** (2 d)
+  *Status:* done: search, category, price, in-stock, sort, layout and page are all kept in the address, so a refresh, the back button and a shared link keep the view. The filtering itself is still done in the browser on the products already loaded (the server search of P2-13 is not used by the screen).
+- [x] **P4-06 · Product page** (2 d)
   Images, variants, price, availability and add to cart.
   *Done when:* unavailable variants cannot be added.
-- [ ] **P4-07 · Pricing engine** (3 d)
+  *Status:* done: images, variants (sold-out options are marked), price, availability and add to cart; a sold-out product cannot be added. Search engines get structured product data.
+- [x] **P4-07 · Pricing engine** (3 d)
   One server calculation for price, discount, tax and delivery fee.
   *Done when:* table-driven tests pass for both currencies.
-  *Status:* the calculation (`calculateOrder`) is built, tested and used by every quote and order, with tax (P2-09) and delivery fees by zone (P2-04). Open: discounts from coupons (P4-09) feed into it.
-- [ ] **P4-08 · Cart per market** (3 d)
+  *Status:* done: discount codes feed into the one calculation, before tax, and are rounded half up; table-driven tests for LKR and QAR.
+- [x] **P4-08 · Cart per market** (3 d)
   Guest and account carts, merge at login, revalidation after address changes.
   *Done when:* items never cross markets. *Needs:* P4-07.
-- [ ] **P4-09 · Coupons** (2 d)
+  *Status:* done: signed-in customers have one saved cart per country on the server; the guest cart is merged at sign-in (quantities add up, other markets' items are dropped); the saved cart is checked again whenever the destination changes (items reduced or removed with a notice). Guest carts stay in the browser and are checked by the quote at checkout.
+- [x] **P4-09 · Coupons** (2 d)
   Market-specific codes with validity, minimum spend and usage limits.
   *Done when:* limits hold under simultaneous use.
+  *Status:* done: market-specific codes (percentage with highest discount, or fixed) with start and end, minimum spend, total and per-customer limits; the limits are conditions of the update that places the order (10 simultaneous orders on a code with 3 uses give exactly 3); a cancelled order gives its use back. Admins manage codes in the portal (*Discount codes*).
 - [ ] **P4-10 · SEO and analytics** (1 d)
   Page metadata, sitemap and shopping events with consent.
   *Done when:* events appear in the analytics tool.
+  *Status:* partly done, so left open: page titles and descriptions, a sitemap (with every product) and robots file, structured product data, and a consent banner. With consent, `view_item`, `add_to_cart`, `begin_checkout` and `purchase` are pushed to the page's data layer and, if `NEXT_PUBLIC_ANALYTICS_URL` is set, sent to that address; nothing is sent without consent and no personal data is included. Not done: seeing the events in an analytics tool (needs an account, see docs/CREDENTIALS.md).
 - [ ] **P4-11 · Browser tests** (1 d)
   Playwright browse-to-cart tests for both markets and screen sizes.
   *Done when:* they pass in CI.
+  *Status:* partly done, so left open: `pnpm test:browser` (`e2e/browse-to-cart.mjs`) drives a real headless Chrome or Edge through the shop in both markets at desktop and phone size (prices and currency, address-kept filters, category page, product to cart, separate carts, Arabic switch keeps the page, signed-in cart restored from the server, discount code, sign-out clears the cart) and has a CI job. It does not use Playwright, because adding that package was refused here; the CI job has not run yet.
 
 ## P5: Checkout, orders and payments (35 days)
 

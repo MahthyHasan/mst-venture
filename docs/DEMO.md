@@ -71,6 +71,15 @@ Sign in as *Warehouse, Sri Lanka* or as the group admin and open *Inventory*.
 - **Alerts:** products at or below their level, and batches expiring within 7 days. The worker must be running.
 - **Background work (admin):** events that failed repeatedly, each with *Try again*.
 
+## Storefront: codes, saved carts, language
+
+- **Discount code:** add something worth over Rs 1,500 (one Samba rice) to a Sri Lanka cart, type `WELCOME10` in the cart or at checkout: 10% off, up to Rs 1,000. In Qatar the same code is QAR 10 off orders over QAR 50. A wrong, expired or used-up code says why. Admins add and pause codes under *Discount codes* in the portal.
+- **Saved cart:** sign in as *Demo buyer* with something in the cart: it is saved on the server and returns on another device or after clearing the browser. Signing out clears the cart on that device.
+- **Language:** the *العربية* button in the header switches the shell, cart and destination picker to Arabic and mirrors the layout; the page stays open. The Arabic wording is a draft for a native speaker to review. Other page texts are still English.
+- **Category pages:** header menu *Explore All Categories* opens `/category/Dairy` and so on; every filter is kept in the address.
+- **Consent:** the first visit asks about counting page views. Nothing is sent unless *Allow* is pressed.
+- **Browser test:** with the system running, `pnpm test:browser` clicks through both markets at desktop and phone size.
+
 ## What is real and what is a stand-in
 
 | Area | In this demonstration |
