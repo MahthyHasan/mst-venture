@@ -10,7 +10,7 @@ import type {
   ZoneUpdate,
 } from '@mst/contracts';
 import type { Models } from '@mst/db';
-import type { Connection, Model, Types } from 'mongoose';
+import type { ClientSession, Connection, Model, Types } from 'mongoose';
 import type { AuditService } from '../audit/audit.service.js';
 import { DomainError } from '../errors.js';
 import type { Principal } from '../identity/session.service.js';
@@ -385,7 +385,12 @@ export class ZoneService {
    * Takes one place in a slot. Succeeds only while a place is free, even for
    * simultaneous requests, and not after the cut-off.
    */
-  async book(zoneId: string, date: string, start: string): Promise<void> {
+  async book(
+    zoneId: string,
+    date: string,
+    start: string,
+    session?: ClientSession,
+  ): Promise<{ label: string; end: string; startsAt: Date }> {
     const { zone, schedule, market } = await this.findSlot(zoneId, date, start);
     const startsAt = localToUtc(date, start, market.timeZone);
     if (
@@ -413,17 +418,25 @@ export class ZoneService {
     const taken = await this.models.SlotBooking.updateOne(
       { zoneId: zone._id, date, start, count: { $lt: schedule.capacity } },
       { $inc: { count: 1 } },
+      session ? { session } : {},
     );
     if (taken.modifiedCount !== 1) {
       throw new DomainError('CONFLICT', 'This slot is full.');
     }
+    return { label: schedule.label, end: schedule.end, startsAt };
   }
 
   /** Gives a place back, for example when an order is cancelled. Never below 0. */
-  async release(zoneId: string, date: string, start: string): Promise<void> {
+  async release(
+    zoneId: string,
+    date: string,
+    start: string,
+    session?: ClientSession,
+  ): Promise<void> {
     await this.models.SlotBooking.updateOne(
       { zoneId, date, start, count: { $gt: 0 } },
       { $inc: { count: -1 } },
+      session ? { session } : {},
     );
   }
 

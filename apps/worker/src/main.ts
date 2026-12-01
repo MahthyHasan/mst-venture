@@ -1,14 +1,27 @@
-import { loadRootEnv, parseEnv, workerEnvSchema } from '@mst/config';
+import {
+  loadRootEnv,
+  parseEnv,
+  paymentProviders,
+  workerEnvSchema,
+} from '@mst/config';
 import { connectDatabase, getModels } from '@mst/db';
 import {
   AlertService,
+  AuditService,
+  CatalogService,
+  createProviderRegistry,
   InventoryJobs,
+  OrderNotifications,
+  OrderService,
   OutboxDispatcher,
+  PaymentFlow,
+  PaymentJobs,
   StockService,
 } from '@mst/domain';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
+import { ConsoleMessageSender } from './console-sender.js';
 
 function readEnv() {
   try {
@@ -39,11 +52,50 @@ const outbox = new OutboxDispatcher(models)
     return Promise.resolve();
   });
 
-const jobs = new InventoryJobs(
+// Messages to buyers. Until an email and SMS provider exists (needs accounts),
+// they are only noted in the log.
+const notifications = new OrderNotifications(
+  models,
+  new ConsoleMessageSender(),
+);
+for (const type of OrderNotifications.EVENTS) {
+  outbox.on(type, (event) => notifications.handle(type, event));
+}
+
+const audit = new AuditService(models);
+const orders = new OrderService(
+  connection,
+  models,
+  new CatalogService(connection, models, audit),
+  audit,
+  {
+    allowTestPayments: env.NODE_ENV !== 'production',
+    providers: createProviderRegistry(models, paymentProviders(env), {
+      webhookSecret: env.PAYMENT_WEBHOOK_SECRET,
+      webUrl: env.WEB_PUBLIC_URL,
+    }),
+    payments: { webUrl: env.WEB_PUBLIC_URL },
+  },
+);
+const payments = new PaymentJobs(
+  new PaymentFlow(connection, models, orders, audit),
+);
+const inventory = new InventoryJobs(
   new StockService(connection, models),
   new AlertService(connection, models),
   outbox,
 );
+
+const jobs = {
+  async everyMinute() {
+    return {
+      ...(await inventory.everyMinute()),
+      payments: await payments.everyMinute(),
+    };
+  },
+  everyFiveMinutes: () => inventory.everyFiveMinutes(),
+  hourly: () => payments.hourly(),
+};
 
 const app = await NestFactory.createApplicationContext(
   AppModule.register({ jobs }),

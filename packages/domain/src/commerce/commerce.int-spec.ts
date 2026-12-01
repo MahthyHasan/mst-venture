@@ -282,7 +282,9 @@ describe('orders from destination to delivery', () => {
 
       const cancelled = await orders.cancelOwn(people.buyer!, order.id);
 
-      expect(cancelled.paymentStatus).toBe('refunded');
+      // Payment and refund are separate: it was paid, and is now refunded.
+      expect(cancelled.paymentStatus).toBe('paid');
+      expect(cancelled.refundStatus).toBe('full');
       expect(await stockOf('LK', 'RICE-5KG')).toEqual([40, 0]);
       await expect(
         orders.cancelOwn(people.buyer!, order.id),

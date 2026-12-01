@@ -25,6 +25,11 @@ export type Permission =
   | 'catalog.product.manage'
   | 'catalog.taxonomy.manage'
   | 'catalog.coupon.manage'
+  | 'payments.read'
+  | 'payments.verify'
+  | 'payments.refund.request'
+  | 'payments.refund.approve'
+  | 'payments.reconcile'
   | 'support.message.read'
   | 'staff.member.manage'
   | 'setup.location.manage'
@@ -46,6 +51,11 @@ const everythingButDriving: Permission[] = [
   'audit.log.read',
   'catalog.product.manage',
   'catalog.coupon.manage',
+  'payments.read',
+  'payments.verify',
+  'payments.refund.request',
+  'payments.refund.approve',
+  'payments.reconcile',
   'staff.member.manage',
   'setup.location.manage',
 ];
@@ -65,7 +75,12 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'catalog.taxonomy.manage',
   ],
   country_admin: everythingButDriving,
-  order_manager: ['orders.order.read', 'orders.order.fulfil'],
+  order_manager: [
+    'orders.order.read',
+    'orders.order.fulfil',
+    'payments.read',
+    'payments.refund.request',
+  ],
   warehouse_staff: [
     'orders.order.read',
     'orders.order.fulfil',

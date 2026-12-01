@@ -33,3 +33,8 @@ export * from './inventory/procurement.service.js';
 export * from './inventory/transfer.service.js';
 export * from './storefront/coupon.service.js';
 export * from './storefront/cart.service.js';
+export * from './payments/provider.js';
+export * from './payments/idempotency.service.js';
+export * from './payments/payment.service.js';
+export * from './payments/payment-flow.service.js';
+export * from './notify/order-messages.js';

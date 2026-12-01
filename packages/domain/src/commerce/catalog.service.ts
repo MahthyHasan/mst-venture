@@ -459,6 +459,8 @@ export class CatalogService {
         }) => line,
       ),
       totals,
+      // The order service adds how the buyer may pay.
+      paymentOptions: [],
     };
   }
 

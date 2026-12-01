@@ -3,6 +3,8 @@ import {
   AuditService,
   CatalogService,
   ContextService,
+  createProviderRegistry,
+  PaymentFlow,
   ImportService,
   OrderService,
   TaxonomyService,
@@ -18,6 +20,11 @@ import {
   StaffController,
 } from './commerce.controller.js';
 import {
+  OrderPaymentController,
+  PaymentWebhookController,
+  StaffPaymentsController,
+} from './payments.controller.js';
+import {
   CatalogAdminController,
   ShopCategoriesController,
 } from './taxonomy.controller.js';
@@ -31,7 +38,13 @@ import {
 
 @Module({})
 export class CommerceModule {
-  static register(options: { allowTestPayments: boolean }): DynamicModule {
+  static register(options: {
+    allowTestPayments: boolean;
+    /** The card provider of each country (`none`: no card payment there). */
+    cardProviders: { LK: 'none' | 'mock'; QA: 'none' | 'mock' };
+    webhookSecret: string;
+    webUrl: string;
+  }): DynamicModule {
     return {
       module: CommerceModule,
       controllers: [
@@ -44,6 +57,9 @@ export class CommerceModule {
         DiscoveryController,
         ContextController,
         ZonesController,
+        OrderPaymentController,
+        PaymentWebhookController,
+        StaffPaymentsController,
       ],
       providers: [
         {
@@ -90,8 +106,29 @@ export class CommerceModule {
               getModels(connection),
               catalog,
               audit,
-              options,
+              {
+                allowTestPayments: options.allowTestPayments,
+                providers: createProviderRegistry(
+                  getModels(connection),
+                  options.cardProviders,
+                  {
+                    webhookSecret: options.webhookSecret,
+                    webUrl: options.webUrl,
+                  },
+                ),
+                payments: { webUrl: options.webUrl },
+              },
             ),
+        },
+        {
+          provide: PaymentFlow,
+          inject: [getConnectionToken(), OrderService, AuditService],
+          useFactory: (
+            connection: Connection,
+            orders: OrderService,
+            audit: AuditService,
+          ) =>
+            new PaymentFlow(connection, getModels(connection), orders, audit),
         },
       ],
     };

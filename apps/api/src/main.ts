@@ -17,6 +17,8 @@ function readEnv() {
 const env = readEnv();
 const app = await NestFactory.create(AppModule.register(env), {
   bufferLogs: true,
+  // Payment providers sign the exact bytes they send.
+  rawBody: true,
 });
 app.useLogger(app.get(Logger));
 configureApp(app, {

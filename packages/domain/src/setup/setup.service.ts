@@ -93,13 +93,26 @@ export class SetupService {
           currency: 'LKR' | 'QAR';
           timeZone: string;
           isEnabled: boolean;
+          payment?: {
+            codEnabled?: boolean | null;
+            codMaxTotal?: number | null;
+            bankTransferEnabled?: boolean | null;
+            bankDetails?: string | null;
+          } | null;
         };
+        const payment = record.payment ?? {};
         return {
           countryCode: record.countryCode,
           name: record.name,
           currency: record.currency,
           timeZone: record.timeZone,
           isEnabled: record.isEnabled,
+          payment: {
+            codEnabled: payment.codEnabled !== false,
+            ...(payment.codMaxTotal && { codMaxTotal: payment.codMaxTotal }),
+            bankTransferEnabled: payment.bankTransferEnabled === true,
+            ...(payment.bankDetails && { bankDetails: payment.bankDetails }),
+          },
         };
       }),
       branches: branches.map((b) => toBranch(b as unknown as LocationRecord)),
@@ -146,7 +159,21 @@ export class SetupService {
     input: UpdateMarketRequest,
   ): Promise<void> {
     const scope = scopeFor(principal, 'setup.market.manage');
-    if (input.name === undefined && input.isEnabled === undefined) return;
+    if (
+      input.name === undefined &&
+      input.isEnabled === undefined &&
+      input.payment === undefined
+    ) {
+      return;
+    }
+
+    // Payment settings, written as dotted fields so the rest are left alone.
+    const paymentSet: Record<string, unknown> = {};
+    const paymentUnset: Record<string, 1> = {};
+    for (const [key, value] of Object.entries(input.payment ?? {})) {
+      if (value === null) paymentUnset[`payment.${key}`] = 1;
+      else if (value !== undefined) paymentSet[`payment.${key}`] = value;
+    }
 
     await inTransaction(this.connection, async (session) => {
       const found = (await this.markets
@@ -164,7 +191,9 @@ export class SetupService {
             ...(input.isEnabled !== undefined && {
               isEnabled: input.isEnabled,
             }),
+            ...paymentSet,
           },
+          ...(Object.keys(paymentUnset).length > 0 && { $unset: paymentUnset }),
         } as never,
         { session },
       );
@@ -177,11 +206,13 @@ export class SetupService {
           targetType: 'market',
           targetId: countryCode,
           summary:
-            input.isEnabled === undefined
-              ? 'Market renamed'
-              : input.isEnabled
-                ? 'Market opened for orders'
-                : 'Market closed for orders',
+            input.name === undefined && input.isEnabled === undefined
+              ? 'Market payment settings changed'
+              : input.isEnabled === undefined
+                ? 'Market renamed'
+                : input.isEnabled
+                  ? 'Market opened for orders'
+                  : 'Market closed for orders',
           before: {
             ...(input.name !== undefined && { name: found.name }),
             ...(input.isEnabled !== undefined && {
@@ -193,6 +224,7 @@ export class SetupService {
             ...(input.isEnabled !== undefined && {
               isEnabled: input.isEnabled,
             }),
+            ...(input.payment && { payment: input.payment }),
           },
         },
         session,

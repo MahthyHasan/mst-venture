@@ -182,6 +182,27 @@ export async function seedDemo(
     const organization = await models.Organization.findOne().orFail();
     const organizationId = organization._id;
     await models.Market.updateMany({}, { isEnabled: true });
+    // Bank transfer is offered in both markets; the details are examples.
+    await models.Market.updateOne(
+      { countryCode: 'LK' },
+      {
+        $set: {
+          'payment.bankTransferEnabled': true,
+          'payment.bankDetails':
+            'Demo Bank, Colombo. Account name: MST Venture (Pvt) Ltd. Account number: 000-000-0000 (example only).',
+        },
+      },
+    );
+    await models.Market.updateOne(
+      { countryCode: 'QA' },
+      {
+        $set: {
+          'payment.bankTransferEnabled': true,
+          'payment.bankDetails':
+            'Demo Bank, Doha. Account name: MST Venture WLL. IBAN: QA00 0000 0000 0000 (example only).',
+        },
+      },
+    );
 
     // One branch and one warehouse in each country, to start from.
     for (const [countryCode, place] of [

@@ -15,6 +15,8 @@ export interface ScheduledJobs {
   everyMinute(): Promise<unknown>;
   /** Expired stock and stock alerts. */
   everyFiveMinutes(): Promise<unknown>;
+  /** The daily comparison with payment providers. */
+  hourly?(): Promise<unknown>;
 }
 
 const MINUTE = 60_000;
@@ -40,6 +42,10 @@ export class WorkerService
       const jobs = this.jobs;
       this.schedule('minute', MINUTE, () => jobs.everyMinute());
       this.schedule('five-minutes', 5 * MINUTE, () => jobs.everyFiveMinutes());
+      if (jobs.hourly) {
+        const hourly = jobs.hourly.bind(jobs);
+        this.schedule('hourly', 60 * MINUTE, () => hourly());
+      }
     }
     this.logger.log(
       this.jobs ? 'Worker ready, jobs scheduled' : 'Worker ready',

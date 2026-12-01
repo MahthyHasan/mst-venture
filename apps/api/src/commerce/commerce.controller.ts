@@ -63,7 +63,10 @@ const id = z.string().regex(/^[0-9a-f]{24}$/, 'Not a valid ID');
 @Public()
 @Controller('markets/:country')
 export class ShopController {
-  constructor(private readonly catalog: CatalogService) {}
+  constructor(
+    private readonly catalog: CatalogService,
+    private readonly orders: OrderService,
+  ) {}
 
   @Get('areas')
   areas(
@@ -85,7 +88,7 @@ export class ShopController {
     @Param('country', { schema: countryCodeSchema }) country: CountryCode,
     @Body({ schema: quoteRequestSchema }) body: QuoteRequest,
   ): Promise<Quote> {
-    return this.catalog.quote(country, body);
+    return this.orders.quote(country, body);
   }
 }
 

@@ -1,5 +1,5 @@
 import { connectionOptions } from '@mst/db';
-import type { ApiEnv } from '@mst/config';
+import { paymentProviders, type ApiEnv } from '@mst/config';
 import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { LoggerModule } from 'nestjs-pino';
@@ -48,6 +48,9 @@ export class AppModule {
         StorefrontModule,
         CommerceModule.register({
           allowTestPayments: env.NODE_ENV !== 'production',
+          cardProviders: paymentProviders(env),
+          webhookSecret: env.PAYMENT_WEBHOOK_SECRET,
+          webUrl: env.WEB_PUBLIC_URL,
         }),
       ],
     };
