@@ -16,6 +16,8 @@
   },
   "dependencies": {
     "@mst/config": "workspace:*",
+    "@mst/db": "workspace:*",
+    "@mst/domain": "workspace:*",
     "@nestjs/common": "catalog:",
     "@nestjs/core": "catalog:",
     "reflect-metadata": "catalog:",
