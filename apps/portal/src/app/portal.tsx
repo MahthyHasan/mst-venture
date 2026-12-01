@@ -15,6 +15,7 @@ import {
 import { useState } from 'react';
 import { ActivityView } from './activity-view';
 import { CatalogView } from './catalog-view';
+import { CouponsView } from './coupons-view';
 import { InventoryView } from './inventory-view';
 import { InviteAccept } from './invite-accept';
 import { MessagesView } from './messages-view';
@@ -35,6 +36,7 @@ type Page =
   | 'inventory'
   | 'activity'
   | 'catalog'
+  | 'coupons'
   | 'team'
   | 'setup'
   | 'messages'
@@ -48,6 +50,7 @@ const PAGES: { id: Page; label: string; icon: typeof Icon.home }[] = [
   { id: 'inventory', label: 'Inventory', icon: Icon.box },
   { id: 'activity', label: 'Activity', icon: Icon.clock },
   { id: 'catalog', label: 'Catalog', icon: Icon.tag },
+  { id: 'coupons', label: 'Discount codes', icon: Icon.tag },
   { id: 'team', label: 'Team', icon: Icon.user },
   { id: 'setup', label: 'Setup', icon: Icon.grid },
   { id: 'messages', label: 'Messages', icon: Icon.mail },
@@ -57,7 +60,7 @@ const PAGES: { id: Page; label: string; icon: typeof Icon.home }[] = [
 /** Only the group admin reads contact messages. */
 const GROUP_ONLY: Page[] = ['messages'];
 /** Group and country admins manage the team and the setup. */
-const ADMIN_ONLY: Page[] = ['catalog', 'team', 'setup'];
+const ADMIN_ONLY: Page[] = ['catalog', 'coupons', 'team', 'setup'];
 
 export function Portal() {
   const isBrowser = useIsBrowser();
@@ -259,6 +262,8 @@ function Workspace({ client, user }: { client: SessionClient; user: User }) {
           <InventoryView client={client} user={user} scope={scope} />
         ) : page === 'catalog' && admin ? (
           <CatalogView client={client} user={user} />
+        ) : page === 'coupons' && admin ? (
+          <CouponsView client={client} user={user} countries={countries} />
         ) : page === 'team' && admin ? (
           <TeamView client={client} user={user} countries={countries} />
         ) : page === 'setup' && admin ? (
