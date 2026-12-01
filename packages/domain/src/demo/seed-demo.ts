@@ -322,6 +322,33 @@ export async function seedDemo(
         });
       }
     }
+
+    // Two discount codes to try at checkout.
+    await models.Coupon.create([
+      {
+        organizationId,
+        countryCode: 'LK',
+        code: 'WELCOME10',
+        description: '10% off, up to Rs 1,000, on orders over Rs 1,500',
+        kind: 'percent',
+        value: 1000,
+        maxDiscount: 100_000,
+        minSubtotal: 150_000,
+        used: 0,
+        isActive: true,
+      },
+      {
+        organizationId,
+        countryCode: 'QA',
+        code: 'WELCOME10',
+        description: 'QAR 10 off orders over QAR 50',
+        kind: 'fixed',
+        value: 1000,
+        minSubtotal: 5000,
+        used: 0,
+        isActive: true,
+      },
+    ]);
   } finally {
     await connection.close();
   }

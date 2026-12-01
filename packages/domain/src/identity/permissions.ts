@@ -24,6 +24,7 @@ export type Permission =
   | 'audit.log.read'
   | 'catalog.product.manage'
   | 'catalog.taxonomy.manage'
+  | 'catalog.coupon.manage'
   | 'support.message.read'
   | 'staff.member.manage'
   | 'setup.location.manage'
@@ -44,6 +45,7 @@ const everythingButDriving: Permission[] = [
   'procurement.receive',
   'audit.log.read',
   'catalog.product.manage',
+  'catalog.coupon.manage',
   'staff.member.manage',
   'setup.location.manage',
 ];

@@ -2,6 +2,7 @@ import { ScopedRepository, scopeFor } from '../scope/scoped-repository.js';
 import { findZone, deliveryFeeOf } from '../geo/zone.service.js';
 import { StockService } from '../inventory/stock.service.js';
 import { calculateOrder } from '../pricing/pricing.js';
+import { CouponService } from '../storefront/coupon.service.js';
 import { parseAmount } from './amount.js';
 import {
   pickText,
@@ -46,6 +47,8 @@ type CatalogModels = Pick<
   | 'StockHold'
   | 'Warehouse'
   | 'OutboxEvent'
+  | 'Coupon'
+  | 'CouponUsage'
 >;
 
 /** The part of a zone that pricing needs. */
@@ -96,7 +99,11 @@ export class CatalogService {
     private readonly audit?: AuditService,
   ) {
     this.ledger = new StockService(connection, models);
+    this.coupons = new CouponService(connection, models, audit);
   }
+
+  /** Discount codes: found when quoting, taken when the order is placed. */
+  readonly coupons: CouponService;
 
   /** A market that takes orders. The destination decides which one is used. */
   async openMarket(countryCode: CountryCode) {
@@ -298,7 +305,11 @@ export class CatalogService {
    * Prices a cart from the database. Nothing about money is taken from the
    * client, and products outside the destination market are refused.
    */
-  async price(countryCode: CountryCode, input: QuoteRequest) {
+  async price(
+    countryCode: CountryCode,
+    input: QuoteRequest,
+    buyerUserId?: string,
+  ) {
     const market = await this.openMarket(countryCode);
     const area = await this.models.DeliveryArea.findOne({
       countryCode,
@@ -380,6 +391,11 @@ export class CatalogService {
       ? deliveryFeeOf(zone.feeRule, itemsTotal)
       : area.deliveryFee;
 
+    // A code is found first; what it takes off depends on the items.
+    const coupon = input.couponCode
+      ? await this.coupons.prepare(countryCode, input.couponCode, buyerUserId)
+      : undefined;
+
     // The one calculation of what an order costs.
     const { totals, lineTaxes } = calculateOrder({
       lines: lines.map((line) => ({
@@ -390,8 +406,10 @@ export class CatalogService {
         }),
       })),
       deliveryFee,
+      ...(coupon && { discount: coupon.discountOf(itemsTotal) }),
     });
     return {
+      coupon,
       market,
       area,
       zone: zone
@@ -411,6 +429,7 @@ export class CatalogService {
       })),
       totals: {
         subtotal: totals.subtotal,
+        discount: totals.discount,
         deliveryFee: totals.deliveryFee,
         tax: totals.tax,
         grandTotal: totals.grandTotal,
@@ -418,8 +437,16 @@ export class CatalogService {
     };
   }
 
-  async quote(countryCode: CountryCode, input: QuoteRequest): Promise<Quote> {
-    const { market, lines, totals } = await this.price(countryCode, input);
+  async quote(
+    countryCode: CountryCode,
+    input: QuoteRequest,
+    buyerUserId?: string,
+  ): Promise<Quote> {
+    const { market, lines, totals } = await this.price(
+      countryCode,
+      input,
+      buyerUserId,
+    );
     return {
       countryCode,
       currency: market.currency as CurrencyCode,

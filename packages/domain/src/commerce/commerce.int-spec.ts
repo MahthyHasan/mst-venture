@@ -154,6 +154,7 @@ describe('orders from destination to delivery', () => {
       expect(order.orderNumber).toMatch(/^LK-\d{4}-000001$/);
       expect(order.totals).toEqual({
         subtotal: 330_000,
+        discount: 0,
         deliveryFee: 35_000,
         tax: 0,
         grandTotal: 365_000,

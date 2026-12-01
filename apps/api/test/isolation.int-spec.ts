@@ -303,6 +303,13 @@ describe('country and role isolation over HTTP', () => {
         },
       ],
       ['get', `/api/v1/staff/procurement/orders/${ANY}/receipts`, {}],
+      ['get', '/api/v1/staff/coupons', {}],
+      [
+        'post',
+        '/api/v1/staff/coupons',
+        { countryCode: 'LK', code: 'NOPE10', kind: 'percent', value: 1000 },
+      ],
+      ['post', `/api/v1/staff/coupons/${ANY}`, { isActive: false }],
       ['get', '/api/v1/driver/jobs', {}],
     ];
 

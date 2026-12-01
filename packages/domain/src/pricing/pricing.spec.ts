@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { DomainError } from '../errors.js';
 import {
   calculateTotals,
+  couponDiscount,
   divideRoundHalfUp,
   taxOf,
+  type CouponRule,
   type PricedLine,
   type TaxRule,
 } from './pricing.js';
@@ -169,5 +171,74 @@ describe('order totals', () => {
     expect(calculateTotals({ lines: [], deliveryFee: 500 }).grandTotal).toBe(
       500,
     );
+  });
+});
+
+describe('coupon discount', () => {
+  // Each row: description, rule, items, expected discount (minor units).
+  it.each<[string, CouponRule, number, number]>([
+    [
+      '10% of Rs 1,500.00 (LKR)',
+      { kind: 'percent', value: 1000 },
+      150_000,
+      15_000,
+    ],
+    [
+      '10% rounds half up: 5 cents of 0.45',
+      { kind: 'percent', value: 1000 },
+      45,
+      5,
+    ],
+    [
+      '10% of QAR 12.34 rounds to 1.23',
+      { kind: 'percent', value: 1000 },
+      1234,
+      123,
+    ],
+    ['12.5% of QAR 0.04 rounds up', { kind: 'percent', value: 1250 }, 4, 1],
+    ['100% takes everything', { kind: 'percent', value: 10_000 }, 7777, 7777],
+    [
+      'a percentage stays under its highest discount',
+      { kind: 'percent', value: 5000, maxDiscount: 20_000 },
+      1_000_000,
+      20_000,
+    ],
+    ['QAR 10 off', { kind: 'fixed', value: 1000 }, 5000, 1000],
+    [
+      'a fixed amount never exceeds the items',
+      { kind: 'fixed', value: 99_999 },
+      4000,
+      4000,
+    ],
+    ['nothing off nothing', { kind: 'percent', value: 1000 }, 0, 0],
+  ])('%s', (_name, rule, items, expected) => {
+    expect(couponDiscount(rule, items)).toBe(expected);
+  });
+
+  it('flows into the totals for both currencies', () => {
+    const lk = calculateTotals({
+      lines: [{ unitPrice: 45_000, quantity: 2 }],
+      deliveryFee: 35_000,
+      discount: couponDiscount({ kind: 'percent', value: 1000 }, 90_000),
+    });
+    expect(lk).toMatchObject({
+      subtotal: 90_000,
+      discount: 9000,
+      grandTotal: 116_000,
+    });
+
+    const qa = calculateTotals({
+      lines: [
+        {
+          unitPrice: 1250,
+          quantity: 2,
+          tax: { rateBps: 500, mode: 'exclusive' },
+        },
+      ],
+      deliveryFee: 500,
+      discount: couponDiscount({ kind: 'fixed', value: 1000 }, 2500),
+    });
+    // 25.00 - 10.00 = 15.00; 5% added on top is 0.75; plus 5.00 delivery.
+    expect(qa).toMatchObject({ discount: 1000, tax: 75, grandTotal: 2075 });
   });
 });

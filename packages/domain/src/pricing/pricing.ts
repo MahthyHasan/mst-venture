@@ -150,3 +150,24 @@ export function calculateOrder(input: {
     lineTaxes,
   };
 }
+
+/** The part of a coupon that decides what it takes off. */
+export interface CouponRule {
+  kind: 'percent' | 'fixed';
+  /** Basis points for a percentage, minor units for a fixed amount. */
+  value: number;
+  maxDiscount?: number | null;
+}
+
+/**
+ * What a coupon takes off the items. A percentage is rounded half up and kept
+ * under the code's highest discount; no coupon takes off more than the items.
+ */
+export function couponDiscount(rule: CouponRule, subtotal: number): number {
+  const raw =
+    rule.kind === 'percent'
+      ? divideRoundHalfUp(subtotal * rule.value, BPS)
+      : rule.value;
+  const capped = rule.maxDiscount ? Math.min(raw, rule.maxDiscount) : raw;
+  return Math.min(capped, subtotal);
+}

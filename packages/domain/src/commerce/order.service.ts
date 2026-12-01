@@ -34,6 +34,8 @@ type OrderModels = Pick<
   | 'StockHold'
   | 'Warehouse'
   | 'OutboxEvent'
+  | 'Coupon'
+  | 'CouponUsage'
 >;
 
 /** The only changes of status that are allowed. */
@@ -88,9 +90,11 @@ function toOrder(record: OrderDocument): Order {
     totals: {
       subtotal: o.totals!.subtotal,
       deliveryFee: o.totals!.deliveryFee,
+      discount: o.totals!.discount ?? 0,
       tax: o.totals!.tax ?? 0,
       grandTotal: o.totals!.grandTotal,
     },
+    couponCode: o.couponCode ?? undefined,
     history: o.history.map((event) => ({
       status: event.status as OrderStatus,
       at: event.at.toISOString(),
@@ -144,14 +148,17 @@ export class OrderService {
       throw new DomainError('INVALID', 'Card payment is not available yet.');
     }
 
-    const { market, area, zone, lines, totals } = await this.catalog.price(
-      input.countryCode,
-      {
-        areaCode: input.areaCode,
-        items: input.items,
-        ...(input.location && { location: input.location }),
-      },
-    );
+    const { market, area, zone, lines, totals, coupon } =
+      await this.catalog.price(
+        input.countryCode,
+        {
+          areaCode: input.areaCode,
+          items: input.items,
+          ...(input.location && { location: input.location }),
+          ...(input.couponCode && { couponCode: input.couponCode }),
+        },
+        principal.userId,
+      );
     if (totals.grandTotal !== input.expectedTotal) {
       throw new DomainError(
         'CONFLICT',
@@ -191,6 +198,7 @@ export class OrderService {
               },
               lines,
               totals,
+              ...(coupon && { couponId: coupon.id, couponCode: coupon.code }),
               history: [
                 { status: 'confirmed', at: now, actorUserId: principal.userId },
               ],
@@ -200,6 +208,9 @@ export class OrderService {
           { session },
         );
 
+        if (coupon) {
+          await this.catalog.coupons.take(session, coupon.id, principal.userId);
+        }
         for (const line of lines) {
           // The price and the offer must still be what the buyer was shown.
           const current = await this.models.MarketProduct.exists({
@@ -575,6 +586,13 @@ export class OrderService {
         session,
       );
 
+      if (to === 'cancelled' && updated.couponId && updated.buyerUserId) {
+        await this.catalog.coupons.giveBack(
+          session,
+          updated.couponId.toString(),
+          updated.buyerUserId.toString(),
+        );
+      }
       if (to === 'cancelled' || to === 'delivered') {
         const reason =
           to === 'cancelled' ? 'order cancelled' : 'order delivered';

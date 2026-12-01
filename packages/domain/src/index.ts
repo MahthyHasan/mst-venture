@@ -31,3 +31,5 @@ export * from './inventory/adjustment.service.js';
 export * from './inventory/alert.service.js';
 export * from './inventory/procurement.service.js';
 export * from './inventory/transfer.service.js';
+export * from './storefront/coupon.service.js';
+export * from './storefront/cart.service.js';

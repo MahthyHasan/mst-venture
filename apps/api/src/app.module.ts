@@ -12,6 +12,7 @@ import { MediaModule } from './media/media.module.js';
 import { SecurityModule } from './security/security.module.js';
 import { HealthModule } from './health/health.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
+import { StorefrontModule } from './storefront/storefront.module.js';
 import { MarketsModule } from './markets/markets.module.js';
 import { OpenApiController } from './openapi/openapi.controller.js';
 
@@ -44,6 +45,7 @@ export class AppModule {
         }),
         AccountModule,
         InventoryModule,
+        StorefrontModule,
         CommerceModule.register({
           allowTestPayments: env.NODE_ENV !== 'production',
         }),
