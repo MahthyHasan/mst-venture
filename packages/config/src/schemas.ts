@@ -34,6 +34,24 @@ export const workerEnvSchema = z.object({
 export const apiEnvSchema = workerEnvSchema
   .extend({
     API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+    /**
+     * Set to true only behind a trusted load balancer, so the real caller
+     * address is read from it. Otherwise callers could fake their address.
+     */
+    TRUST_PROXY: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    /** File storage for product photos: Amazon S3, or a local stand-in. */
+    S3_BUCKET: z.string().min(1),
+    S3_REGION: z.string().min(1).default('us-east-1'),
+    S3_ENDPOINT: z.url().optional(),
+    S3_ACCESS_KEY_ID: z.string().min(1),
+    S3_SECRET_ACCESS_KEY: z.string().min(1),
+    S3_FORCE_PATH_STYLE: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
     /** Signs access tokens. */
     JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
   })

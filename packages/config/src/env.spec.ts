@@ -6,6 +6,9 @@ const valid = {
   MONGODB_URI: 'mongodb://localhost:27027/mstventure',
   REDIS_URL: 'redis://localhost:6390',
   JWT_SECRET: 'test-secret-test-secret-test-secret',
+  S3_BUCKET: 'photos',
+  S3_ACCESS_KEY_ID: 'key',
+  S3_SECRET_ACCESS_KEY: 'secret',
 };
 
 describe('parseEnv', () => {

@@ -16,6 +16,7 @@
     "test:integration": "vitest run --config ./vitest.integration.config.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1182.0",
     "@mst/config": "workspace:*",
     "@mst/contracts": "workspace:*",
     "@mst/db": "workspace:*",
@@ -38,6 +39,7 @@
     "@nestjs/schematics": "^12.0.0",
     "@nestjs/testing": "catalog:",
     "@types/express": "^5.0.0",
+    "@types/multer": "^2.0.0",
     "@types/node": "catalog:",
     "@types/supertest": "^7.0.0",
     "@vitest/coverage-v8": "^4.1.2",

@@ -59,6 +59,8 @@ Use `pnpm`, not `node` or `npm`: the project pins its own Node version.
 - Every API route requires sign-in unless it is marked `@Public()` and declared `access: 'public'` in `apiRoutes`.
 - Business rules refuse requests with `DomainError`.
 - Never log secrets, tokens, request headers or personal data. Never commit `.env`.
+- Sensitive public routes carry `@RateLimit`. Every staff action that changes data records an audit entry in the same transaction (`AuditService.record`).
+- Uploaded files are judged by their bytes, never by name or claimed type.
 
 ## Database rules
 
