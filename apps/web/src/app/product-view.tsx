@@ -18,6 +18,7 @@ import {
   ProductCard,
   ProductsLoading,
 } from './parts';
+import { track, useTrackOnce } from './analytics';
 import { Stepper } from './quantity';
 import { imageUrl } from './shop-types';
 import { useStore } from './store';
@@ -30,6 +31,17 @@ export function ProductView() {
   const [added, setAdded] = useState(false);
 
   const product = store.products.find((p) => p.id === id);
+  // One view per product, once it is known.
+  useTrackOnce(
+    product && store.destination
+      ? {
+          name: 'view_item',
+          productId: product.id,
+          country: store.destination.country,
+        }
+      : undefined,
+    product?.id ?? '',
+  );
   const crumbs = [
     { label: 'Shop', href: '/shop' },
     { label: product?.name ?? 'Product' },
@@ -79,6 +91,12 @@ export function ProductView() {
   const addToCart = () => {
     const wanted = Math.min(quantity, room);
     if (wanted <= 0) return false;
+    track({
+      name: 'add_to_cart',
+      productId: product.id,
+      quantity: wanted,
+      country: store.destination?.country ?? '',
+    });
     store.setCart((latest) => ({
       ...latest,
       [product.id]: Math.min(
@@ -91,6 +109,29 @@ export function ProductView() {
 
   return (
     <Page crumbs={crumbs}>
+      <script
+        type="application/ld+json"
+        // Search engines read this; `<` is escaped so the text cannot end the tag.
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            '@context': 'https://schema.org',
+            '@type': 'Product',
+            name: product.name,
+            sku: product.sku,
+            ...(product.description && { description: product.description }),
+            ...(product.imagePath && { image: imageUrl(product.imagePath) }),
+            offers: {
+              '@type': 'Offer',
+              price: (product.price / 100).toFixed(2),
+              priceCurrency: product.currency,
+              availability:
+                product.inStock > 0
+                  ? 'https://schema.org/InStock'
+                  : 'https://schema.org/OutOfStock',
+            },
+          }).replaceAll('<', '\\u003c'),
+        }}
+      />
       <div className="grid gap-8 lg:grid-cols-2">
         <div className="rounded-2xl border border-border p-4">
           <ProductImage
@@ -135,6 +176,11 @@ export function ProductView() {
                       className={`inline-flex min-h-10 items-center rounded-lg border px-4 font-medium ${variant.id === product.id ? 'border-primary bg-primary text-accent' : 'border-border hover:border-primary'}`}
                     >
                       {variant.variantLabel}
+                      {variant.inStock === 0 ? (
+                        <span className="ms-2 text-xs opacity-75">
+                          (sold out)
+                        </span>
+                      ) : null}
                     </Link>
                   </li>
                 ))}

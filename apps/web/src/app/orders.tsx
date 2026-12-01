@@ -121,6 +121,17 @@ export function OrderPanel({
                 <span>{money(line.lineTotal)}</span>
               </li>
             ))}
+            {order.totals.discount > 0 ? (
+              <li className="flex justify-between gap-3 text-success">
+                <span>
+                  Discount{' '}
+                  {order.couponCode ? (
+                    <bdi dir="ltr">({order.couponCode})</bdi>
+                  ) : null}
+                </span>
+                <span>-{money(order.totals.discount)}</span>
+              </li>
+            ) : null}
             <li className="flex justify-between gap-3 text-muted">
               <span>Delivery</span>
               <span>{money(order.totals.deliveryFee)}</span>

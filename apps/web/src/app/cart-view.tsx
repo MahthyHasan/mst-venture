@@ -12,7 +12,8 @@ import {
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Totals, useQuote } from './cart';
+import { CouponBox, Totals, useQuote } from './cart';
+import { useLocale } from './i18n';
 import { NeedsDestination, Page } from './parts';
 import { Stepper } from './quantity';
 import { imageUrl } from './shop-types';
@@ -53,20 +54,23 @@ function CartContent({
   checkout: () => void;
 }) {
   const store = useStore();
-  const { items, data, error } = useQuote(
+  const { t } = useLocale();
+  const { items, data, error, couponError, appliedCode } = useQuote(
     store.client,
     // Safe: the parent only renders this with a destination.
     store.destination!,
     store.cart,
+    undefined,
+    store.coupon,
   );
 
   if (items.length === 0) {
     return (
-      <Page crumbs={crumbs} title="Your cart">
-        <EmptyState title="Your cart is empty">
-          Add something from the shop to get started.{' '}
+      <Page crumbs={crumbs} title={t('Your cart')}>
+        <EmptyState title={t('Your cart is empty')}>
+          {t('Add something from the shop to get started.')}{' '}
           <Link href="/shop" className="text-primary underline">
-            Go to the shop
+            {t('Go to the shop')}
           </Link>
         </EmptyState>
       </Page>
@@ -74,7 +78,19 @@ function CartContent({
   }
 
   return (
-    <Page crumbs={crumbs} title="Your cart">
+    <Page crumbs={crumbs} title={t('Your cart')}>
+      {store.cartNotice ? (
+        <div className="flex flex-col items-start gap-2">
+          <Alert tone="warning" title={store.cartNotice} />
+          <button
+            type="button"
+            className="text-sm text-primary underline"
+            onClick={store.dismissCartNotice}
+          >
+            Dismiss
+          </button>
+        </div>
+      ) : null}
       {error ? (
         <div className="flex flex-col items-start gap-3">
           <Alert tone="error" title={error} />
@@ -180,7 +196,13 @@ function CartContent({
           </div>
 
           <aside className="flex flex-col gap-4 rounded-2xl border border-border p-5 lg:sticky lg:top-40">
-            <h2 className="text-lg font-bold">Cart totals</h2>
+            <h2 className="text-lg font-bold">{t('Cart totals')}</h2>
+            <CouponBox
+              code={store.coupon}
+              applied={appliedCode}
+              error={couponError}
+              onChange={store.setCoupon}
+            />
             <Totals quote={data} />
             <label className="flex items-start gap-3 text-sm">
               <input

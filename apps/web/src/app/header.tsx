@@ -4,6 +4,7 @@ import { CategoryGlyph, Icon, Logo } from '@mst/ui';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Suspense, useEffect, useRef, type ReactNode } from 'react';
+import { LanguageSwitch, useLocale } from './i18n';
 import { COUNTRY_NAMES } from './shop-types';
 import { useStore } from './store';
 
@@ -54,6 +55,7 @@ function CountLink({
 
 /** The main menu, with the page you are on marked. */
 function MainNav({ pathname }: { pathname: string }) {
+  const { t } = useLocale();
   return (
     <nav
       aria-label="Main"
@@ -69,7 +71,7 @@ function MainNav({ pathname }: { pathname: string }) {
             aria-current={current ? 'page' : undefined}
             className={`px-4 py-2 font-medium whitespace-nowrap hover:text-primary ${current ? 'text-primary' : ''}`}
           >
-            {label}
+            {t(label)}
           </Link>
         );
       })}
@@ -84,6 +86,7 @@ function CurrentNav() {
 
 export function StoreHeader() {
   const store = useStore();
+  const { t } = useLocale();
   const router = useRouter();
   const menu = useRef<HTMLDetailsElement>(null);
 
@@ -100,15 +103,16 @@ export function StoreHeader() {
 
   const destinationLabel =
     store.ready && store.destination
-      ? `${store.areaName || '…'}, ${COUNTRY_NAMES[store.destination.country]}`
+      ? `${store.areaName || '…'}, ${t(COUNTRY_NAMES[store.destination.country])}`
       : '';
 
   return (
     <header className="sticky top-0 z-30 bg-surface">
       <div className="bg-primary text-sm text-accent">
         <p className="mx-auto w-full max-w-360 px-4 py-1.5 text-center lg:px-8">
-          Cash on delivery in Sri Lanka and Qatar. Prices and stock are set by
-          the local team.
+          {t(
+            'Cash on delivery in Sri Lanka and Qatar. Prices and stock are set by the local team.',
+          )}
         </p>
       </div>
       <div className="border-b border-border">
@@ -126,7 +130,7 @@ export function StoreHeader() {
             className="order-3 w-full lg:order-none lg:max-w-2xl lg:flex-1"
           >
             <label className="relative block">
-              <span className="sr-only">Search for items</span>
+              <span className="sr-only">{t('Search for items')}</span>
               <span className="pointer-events-none absolute inset-y-0 start-4 flex items-center text-muted">
                 {Icon.search({ width: 22, height: 22 })}
               </span>
@@ -134,13 +138,14 @@ export function StoreHeader() {
                 type="search"
                 value={store.search}
                 onChange={(event) => store.setSearch(event.target.value)}
-                placeholder="Search for the items"
+                placeholder={t('Search for the items')}
                 className="h-12 w-full rounded-full border border-border bg-surface ps-12 pe-4 text-base placeholder:text-muted/70 hover:border-muted"
               />
             </label>
           </form>
 
           <div className="ms-auto flex items-center gap-3 lg:ms-0">
+            <LanguageSwitch />
             <CountLink
               href="/wishlist"
               label="Wishlist"
@@ -165,9 +170,9 @@ export function StoreHeader() {
             >
               <Circle>{Icon.user({ width: 22, height: 22 })}</Circle>
               <span className="hidden leading-tight xl:block">
-                <span className="block text-sm text-muted">Account</span>
+                <span className="block text-sm text-muted">{t('Account')}</span>
                 <span className="block max-w-32 truncate text-sm font-medium">
-                  {store.user ? store.user.name : 'Sign in / Sign up'}
+                  {store.user ? store.user.name : t('Sign in / Sign up')}
                 </span>
               </span>
             </button>
@@ -190,9 +195,10 @@ export function StoreHeader() {
                 ) : null}
               </span>
               <span className="hidden leading-tight xl:block">
-                <span className="block text-sm text-muted">Cart</span>
+                <span className="block text-sm text-muted">{t('Cart')}</span>
                 <span className="block text-sm font-medium">
-                  {store.cartCount} {store.cartCount === 1 ? 'item' : 'items'}
+                  {store.cartCount}{' '}
+                  {t(store.cartCount === 1 ? 'item' : 'items')}
                 </span>
               </span>
             </button>
@@ -205,7 +211,7 @@ export function StoreHeader() {
           <details ref={menu} className="group relative">
             <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg bg-primary px-4 font-semibold text-accent [&::-webkit-details-marker]:hidden">
               {Icon.grid()}
-              <span>Explore All Categories</span>
+              <span>{t('Explore All Categories')}</span>
               {Icon.chevronDown({
                 width: 16,
                 height: 16,
@@ -216,7 +222,7 @@ export function StoreHeader() {
               {store.categoryNames.map((name) => (
                 <Link
                   key={name}
-                  href={`/shop?category=${encodeURIComponent(name)}`}
+                  href={`/category/${encodeURIComponent(name)}`}
                   onClick={() => {
                     if (menu.current) menu.current.open = false;
                   }}
@@ -245,9 +251,11 @@ export function StoreHeader() {
           >
             {Icon.pin({ className: 'shrink-0 text-primary' })}
             <span className="min-w-0 leading-tight">
-              <span className="block text-xs text-muted">Deliver to</span>
+              <span className="block text-xs text-muted">
+                {t('Deliver to')}
+              </span>
               <span className="block truncate text-sm font-semibold">
-                {destinationLabel || 'Choose destination'}
+                {destinationLabel || t('Choose destination')}
               </span>
             </span>
             {Icon.chevronDown({ className: 'shrink-0 text-muted' })}

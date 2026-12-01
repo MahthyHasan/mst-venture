@@ -3,7 +3,7 @@
 import type { Product } from '@mst/contracts';
 import { EmptyState, Icon, parseMoney } from '@mst/ui';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { NeedsDestination, Page, ProductCard, ProductsLoading } from './parts';
 import { useStore } from './store';
 
@@ -24,19 +24,40 @@ const sorters: Record<Sort, (a: Product, b: Product) => number> = {
 };
 
 /** The shop: filters on the side, sorting on top, a page of products. */
-export function ShopView() {
+export function ShopView({ pathCategory }: { pathCategory?: string } = {}) {
   const store = useStore();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const category = params.get('category') ?? 'All';
-  const [sort, setSort] = useState<Sort>('featured');
-  const [layout, setLayout] = useState<'grid-3' | 'grid-4' | 'list'>('grid-4');
-  const [min, setMin] = useState('');
-  const [max, setMax] = useState('');
-  const [inStock, setInStock] = useState(false);
-  const [page, setPage] = useState(1);
+  // A category page names its category in the address; the shop uses ?category=.
+  const category = pathCategory ?? params.get('category') ?? 'All';
+  // Everything chosen here lives in the address too, so a refresh, a shared
+  // link and the back button all keep the same view.
+  const [sort, setSort] = useState<Sort>(() => {
+    const value = params.get('sort');
+    return value && value in SORTS ? (value as Sort) : 'featured';
+  });
+  const [layout, setLayout] = useState<'grid-3' | 'grid-4' | 'list'>(() => {
+    const value = params.get('view');
+    return value === 'grid-3' || value === 'list' ? value : 'grid-4';
+  });
+  const [min, setMin] = useState(() => params.get('min') ?? '');
+  const [max, setMax] = useState(() => params.get('max') ?? '');
+  const [inStock, setInStock] = useState(() => params.get('stock') === '1');
+  const [page, setPage] = useState(() =>
+    Math.max(1, Number(params.get('page')) || 1),
+  );
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const firstSync = useRef(true);
+
+  // The search box lives in the header; its text comes in from the address once.
+  const { setSearch } = store;
+  useEffect(() => {
+    const q = params.get('q');
+    if (q) setSearch(q);
+    // Only when the page opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const { products, search } = store;
   const currency = products[0]?.currency;
@@ -67,12 +88,47 @@ export function ShopView() {
   const current = Math.min(page, pages);
   const shown = found.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
 
+  // Writes the view into the address whenever it changes.
+  const query = useMemo(() => {
+    const next = new URLSearchParams();
+    if (!pathCategory && category !== 'All') next.set('category', category);
+    if (store.search.trim()) next.set('q', store.search.trim());
+    if (sort !== 'featured') next.set('sort', sort);
+    if (layout !== 'grid-4') next.set('view', layout);
+    if (min) next.set('min', min);
+    if (max) next.set('max', max);
+    if (inStock) next.set('stock', '1');
+    if (page > 1) next.set('page', String(page));
+    return next.toString();
+  }, [
+    pathCategory,
+    category,
+    store.search,
+    sort,
+    layout,
+    min,
+    max,
+    inStock,
+    page,
+  ]);
+  useEffect(() => {
+    // The first run would erase the search typed in the address before it
+    // has reached the search box.
+    if (firstSync.current) {
+      firstSync.current = false;
+      return;
+    }
+    if (query !== params.toString()) {
+      router.replace(query ? `${pathname}?${query}` : pathname, {
+        scroll: false,
+      });
+    }
+  }, [query, params, pathname, router]);
+
   const pickCategory = (name: string) => {
     setPage(1);
-    router.replace(
-      name === 'All'
-        ? pathname
-        : `${pathname}?category=${encodeURIComponent(name)}`,
+    router.push(
+      name === 'All' ? '/shop' : `/category/${encodeURIComponent(name)}`,
     );
   };
   const clear = () => {
@@ -81,7 +137,7 @@ export function ShopView() {
     setInStock(false);
     store.setSearch('');
     setPage(1);
-    router.replace(pathname);
+    router.replace(pathCategory ? pathname : '/shop');
   };
   const filtered = Boolean(min || max || inStock || term || category !== 'All');
 
@@ -193,7 +249,14 @@ export function ShopView() {
   );
 
   return (
-    <Page crumbs={[{ label: 'Shop' }]} title="Shop">
+    <Page
+      crumbs={
+        pathCategory
+          ? [{ label: 'Shop', href: '/shop' }, { label: pathCategory }]
+          : [{ label: 'Shop' }]
+      }
+      title={pathCategory ?? 'Shop'}
+    >
       {!store.ready ? (
         <NeedsDestination text="Prices and stock differ by country, so pick where the order is going." />
       ) : !store.productsLoaded ? (

@@ -3,8 +3,17 @@ import type { CurrencyCode, OrderStatus } from '@mst/contracts';
 // Both launch currencies use two decimal places.
 const MINOR_PER_MAJOR = 100;
 
+/**
+ * Arabic text uses Western digits (as most Gulf websites do), so a price reads
+ * the same in both languages.
+ */
+let language: 'en' | 'ar' = 'en';
+export function setFormatLocale(next: 'en' | 'ar'): void {
+  language = next;
+}
+
 export function formatMoney(amount: number, currency: CurrencyCode): string {
-  return new Intl.NumberFormat('en', {
+  return new Intl.NumberFormat(language === 'ar' ? 'ar-u-nu-latn' : 'en', {
     style: 'currency',
     currency,
     currencyDisplay: 'code',
@@ -35,7 +44,7 @@ export const statusLabels: Record<OrderStatus, string> = {
 
 /** Shown in the market's own time zone, wherever the reader is. */
 export function formatTime(iso: string, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-GB', {
+  return new Intl.DateTimeFormat(language === 'ar' ? 'ar-u-nu-latn' : 'en-GB', {
     dateStyle: 'medium',
     timeStyle: 'short',
     timeZone,

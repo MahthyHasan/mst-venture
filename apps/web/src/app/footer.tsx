@@ -2,6 +2,8 @@
 
 import { Logo } from '@mst/ui';
 import Link from 'next/link';
+import { ConsentLink } from './analytics';
+import { useLocale } from './i18n';
 import { COUNTRY_NAMES } from './shop-types';
 import { useStore } from './store';
 
@@ -38,6 +40,7 @@ const columns = [
 
 export function StoreFooter() {
   const { openPanel } = useStore();
+  const { t } = useLocale();
   const link =
     'text-start text-muted hover:text-primary hover:underline underline-offset-4';
   return (
@@ -46,8 +49,9 @@ export function StoreFooter() {
         <div className="flex max-w-xs flex-col gap-4">
           <Logo size="lg" />
           <p>
-            From our trusted local stores to your family&rsquo;s door,
-            delivering quality with convenience.
+            {t(
+              'From our trusted local stores to your family’s door, delivering quality with convenience.',
+            )}
           </p>
         </div>
         {columns.map(([title, links]) => (
@@ -56,16 +60,16 @@ export function StoreFooter() {
             aria-label={title}
             className="flex flex-col items-start gap-3"
           >
-            <h2 className="text-lg font-semibold">{title}</h2>
+            <h2 className="text-lg font-semibold">{t(title)}</h2>
             {links.map(([href, label]) => (
               <Link key={href} href={href} className={link}>
-                {label}
+                {t(label)}
               </Link>
             ))}
           </nav>
         ))}
         <nav aria-label="Countries" className="flex flex-col items-start gap-3">
-          <h2 className="text-lg font-semibold">Deliver to</h2>
+          <h2 className="text-lg font-semibold">{t('Deliver to')}</h2>
           {(['LK', 'QA'] as const).map((code) => (
             <button
               key={code}
@@ -73,7 +77,7 @@ export function StoreFooter() {
               className={link}
               onClick={() => openPanel('destination', { country: code })}
             >
-              {COUNTRY_NAMES[code]}
+              {t(COUNTRY_NAMES[code])}
             </button>
           ))}
           <button
@@ -81,14 +85,17 @@ export function StoreFooter() {
             className={link}
             onClick={() => openPanel('destination')}
           >
-            Change destination
+            {t('Change destination')}
           </button>
         </nav>
       </div>
       <div className="border-t border-border">
         <div className="mx-auto flex w-full max-w-360 flex-wrap items-center justify-between gap-3 px-4 py-5 text-sm lg:px-8">
-          <p>© 2026 MST Venture. All rights reserved.</p>
-          <p className="text-muted">Delivering in Sri Lanka and Qatar</p>
+          <p>{t('© 2026 MST Venture. All rights reserved.')}</p>
+          <p className="flex flex-wrap items-center gap-4 text-muted">
+            {t('Delivering in Sri Lanka and Qatar')}
+            <ConsentLink />
+          </p>
         </div>
       </div>
     </footer>

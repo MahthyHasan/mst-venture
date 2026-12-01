@@ -37,9 +37,7 @@ export default function HomePage() {
 
       <CategoryTiles
         names={categoryNames}
-        onPick={(name) =>
-          router.push(`/shop?category=${encodeURIComponent(name)}`)
-        }
+        onPick={(name) => router.push(`/category/${encodeURIComponent(name)}`)}
       />
 
       <section aria-label="Popular products" className="flex flex-col gap-6">

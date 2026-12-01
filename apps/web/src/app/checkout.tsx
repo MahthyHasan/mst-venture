@@ -24,7 +24,8 @@ import {
   partsToInput,
   type AddressParts,
 } from './address-fields';
-import { Totals, useQuote } from './cart';
+import { track, useTrackOnce } from './analytics';
+import { CouponBox, Totals, useQuote } from './cart';
 import { PlacePicker } from './place-picker';
 import { NeedsDestination, Page } from './parts';
 import { COUNTRY_NAMES, DEMO_BUYER, imageUrl } from './shop-types';
@@ -133,7 +134,20 @@ function CheckoutForm() {
     items,
     data: quote,
     error,
-  } = useQuote(client, destination, cart, location);
+    couponError,
+    appliedCode,
+  } = useQuote(client, destination, cart, location, store.coupon);
+  useTrackOnce(
+    quote
+      ? {
+          name: 'begin_checkout',
+          value: quote.totals.grandTotal,
+          currency: quote.currency,
+          country: destination.country,
+        }
+      : undefined,
+    quote ? 'quote' : '',
+  );
   const saved = useLoad(`addresses-${user?.id}`, () =>
     client.call((api) => api.addresses()),
   );
@@ -199,6 +213,7 @@ function CheckoutForm() {
           },
           addressLine: addressLine(),
           ...(location && { location }),
+          ...(appliedCode && { couponCode: appliedCode }),
           paymentMethod: payment,
           expectedTotal: quote.totals.grandTotal,
           idempotencyKey: attempt,
@@ -229,7 +244,15 @@ function CheckoutForm() {
           )
           .catch(() => undefined);
       }
+      track({
+        name: 'purchase',
+        orderNumber: order.orderNumber,
+        value: order.totals.grandTotal,
+        currency: order.currency,
+        country: order.countryCode,
+      });
       store.setCart({});
+      store.setCoupon(undefined);
       router.push(`/order-success/${order.id}`);
     });
   };
@@ -406,6 +429,12 @@ function CheckoutForm() {
                   );
                 })}
               </ul>
+              <CouponBox
+                code={store.coupon}
+                applied={appliedCode}
+                error={couponError}
+                onChange={store.setCoupon}
+              />
               <Totals quote={quote} />
             </>
           )}
