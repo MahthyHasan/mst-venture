@@ -43,6 +43,15 @@ Staff upload JPEG, PNG or WebP files up to 3 MB. The file's own bytes decide whe
 
 Every staff action that changes orders, stock, prices or products, and every sign-in, is recorded with who did it and the values before and after. Entries cannot be edited through the application. In production, also give the application's database user no permission to update or delete the `auditLogs` collection.
 
+## Stock and background work
+
+- Stock lives in batches per warehouse. Every change writes a movement; nothing is edited or deleted. *Inventory > Stock > Check the books* (admins) confirms batches, movements and market totals agree. Tell the developer about any difference before changing stock by hand.
+- Corrections and purchase orders need approval by a second person. Goods received count only when accepted.
+- Orders are filled from one warehouse (the delivery zone's, else the country's first enabled one). Market totals shown in the shop add all warehouses, so with several warehouses an order can be refused although the total looks sufficient.
+- The worker (`pnpm dev` starts it, or `pnpm --filter @mst/worker start`) must run for reservations to expire, expired stock to be written off, alerts to open and follow-up events to be handled. Every minute: events waiting in the outbox and holds that ran out. Every five minutes: expired stock and stock alerts. A job that is still running is not started again.
+- The outbox is in MongoDB, not Redis. An event is retried with growing delays (30 s, 1 min, 2 min ... up to 1 h) and after 6 attempts becomes *failed*; admins see these in *Inventory > Background work* and can try them again. A worker that stops mid-event loses its 60 s claim and another run takes the event over. Handlers must therefore be safe to run twice.
+- Customer messages (email, SMS) are not sent yet (P5-15); events are recorded as handled.
+
 ## Local services
 
 ```bash

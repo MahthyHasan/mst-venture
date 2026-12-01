@@ -28,6 +28,7 @@ Each sign-in page has buttons for these. Password for all: `demo-password-123`.
 | admin@demo.test | Group admin: both countries |
 | lk.ops@demo.test | Sri Lanka operations only |
 | qa.ops@demo.test | Qatar operations only |
+| lk.warehouse@demo.test | Warehouse staff in Sri Lanka |
 | lk.driver@demo.test | Driver in Sri Lanka |
 | qa.driver@demo.test | Driver in Qatar |
 
@@ -58,6 +59,17 @@ Each sign-in page has buttons for these. Password for all: `demo-password-123`.
 - **Translations:** *Catalog > Translations* lists texts that have no Arabic version yet.
 - **Zones:** *Setup > Delivery zones* shows the zones (a box around Colombo and around Doha). Edit the fee or the slots, or add a zone by typing the corners of its outline.
 - **Addresses on the website:** *My account > Addresses > Add an address*. Sri Lanka takes a postal code; Qatar takes zone, street, building and unit. Search for a town (try *Lusail* or *Kandy*) to set the location. At checkout the same search sets the location; inside a zone the zone's delivery fee applies.
+
+## Inventory and purchasing (portal)
+
+Sign in as *Warehouse, Sri Lanka* or as the group admin and open *Inventory*.
+
+- **Stock:** one row per warehouse, product and batch, with expiry and the amount held for orders. Admins can press *Check the books*.
+- **Corrections:** ask to remove 3 damaged units; stock stays the same until the admin approves it (the person who asked cannot approve it).
+- **Transfers:** needs two warehouses in a country (add one under *Setup*). Send stock, see it leave the first warehouse, then *Receive* it.
+- **Purchasing (admin):** add a supplier, create a purchase order, sign in as a second admin to approve it, then as warehouse staff choose *Receive goods*, give a batch and an expiry day, and see the stock arrive. Rejected units never enter stock.
+- **Alerts:** products at or below their level, and batches expiring within 7 days. The worker must be running.
+- **Background work (admin):** events that failed repeatedly, each with *Try again*.
 
 ## What is real and what is a stand-in
 

@@ -16,10 +16,10 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
 | Area | In the demonstration | Still open in the task list |
 |---|---|---|
 | Interface (P0-11, P4, P1-10) | Storefront in the client template style with all its customer pages (home, shop with filters, product, cart, checkout, order tracking, account with saved addresses, wishlist, compare, sign-in and password reset, about, contact, FAQ, blog, policies), staff portal with dashboard, mobile driver app | Arabic storefront, legal text review, the template's own photography (needs its licence) |
-| Roles and country scope (P1-04 to P1-09) | Fixed roles, country limits on every staff action, team invitations and suspension, two-step sign-in, markets, branches and warehouses, tested | Branch and warehouse scope for stock (with P3-01) |
+| Roles and country scope (P1-04 to P1-09) | Fixed roles, country limits on every staff action, team invitations and suspension, two-step sign-in, markets, branches and warehouses, tested | Branch scope for stock |
 | Delivery areas (P2-03, P2-04) | Named areas with a fee, delivery zones drawn as outlines with their own fee, free-delivery rule and slots with capacity | Choosing a slot at checkout (P5-02), a map to draw zones on |
 | Catalog (P2-05 to P2-13) | Products with categories, brands, variants, descriptions, Arabic texts, tax, price history, CSV import and search, per-market price and availability, stock | Resized images (P2-07), a maps provider (P2-02) |
-| Inventory (P3-01, P3-03) | Reserve, cancel, deliver, append-only history, no overselling | Batches and expiry, adjustments with approval, purchasing |
+| Inventory (P3-01, P3-03) | Batches and expiry, FEFO, reserve, cancel, deliver, adjustments with approval, transfers, purchasing, alerts, no overselling | Orders are filled from one warehouse each (the zone's or the country default) |
 | Storefront and checkout (P4, P5) | Destination, cart per market, server pricing, cash and test-card orders | Real payments, webhooks, refunds, coupons, notifications |
 | Fulfilment and delivery (P6, P7) | Status steps, driver assignment, code and cash proof | Pick lists, substitutions, offline, location, photos |
 
@@ -30,7 +30,7 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
 | P0 | Foundation | 14 | 15 | 1-3 | In progress (9 of 14) |
 | P1 | Identity, access and markets | 11 | 20 | 4-7 | Done (11 of 11; auth changes await line-by-line review) |
 | P2 | Addresses, zones and catalog | 13 | 25 | 8-12 | In progress (11 of 13; open: P2-02 maps provider, P2-07 resized images) |
-| P3 | Inventory and procurement | 12 | 20 | 13-16 | In progress (1 of 12) |
+| P3 | Inventory and procurement | 12 | 20 | 13-16 | Done (12 of 12) |
 | P4 | Storefront and cart | 11 | 25 | 17-21 | Not started |
 | P5 | Checkout, orders and payments | 17 | 35 | 22-28 | Not started |
 | P6 | Fulfilment | 6 | 15 | 29-31 | Not started |
@@ -233,39 +233,50 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
 
 **Goal:** accurate stock that cannot be oversold. **Exit:** 100 requests for the last unit give one reservation, and balances reconcile.
 
-- [ ] **P3-01 · Balances and movements** (3 d)
+- [x] **P3-01 · Balances and movements** (3 d)
   Stock per variant and warehouse with an append-only record of who changed what and why.
   *Done when:* every balance change creates a movement in one transaction.
-- [ ] **P3-02 · Batches and expiry** (2 d)
+  *Status:* done: every stock change goes through one service in one transaction. It checks that nothing goes below zero, updates the batch and the market totals, and writes an append-only movement (kind, who, why, reference). *Check the books* in the portal compares batches, history and market totals.
+- [x] **P3-02 · Batches and expiry** (2 d)
   Batch numbers, expiry dates and quantities.
   *Done when:* expired stock is not available for sale.
-- [ ] **P3-03 · Reservation service** (3 d)
+  *Status:* done: stock is held per warehouse, product and batch, with an optional expiry day. Expired batches are never sold, and a job writes expired stock off (kind `expiry`).
+- [x] **P3-03 · Reservation service** (3 d)
   Transactional conditional updates with retry, reserve, release and consume operations.
   *Done when:* quantities never go negative. *Needs:* P3-01.
-- [ ] **P3-04 · Outbox and job processing** (2 d)
+  *Status:* done: reserve, release and consume are conditional updates in a transaction. 100 simultaneous requests for the last unit give one hold. Orders keep their hold; cancel releases it and delivery consumes it, exactly once.
+- [x] **P3-04 · Outbox and job processing** (2 d)
   `outboxEvents`, BullMQ dispatcher, retries, backoff and a failed-job view.
   *Done when:* events survive a worker or Redis restart.
-- [ ] **P3-05 · Reservation expiry** (1 d)
+  *Status:* done, differently from the plan: the outbox lives in MongoDB (`outboxEvents`, written in the same transaction as the change) and the worker dispatches it with claim, 60 s lease, backoff and a failed state (admin view with *Try again*). BullMQ is not used, since Redis is never the only record and no queue is needed yet. Events survive any restart.
+- [x] **P3-05 · Reservation expiry** (1 d)
   Scheduled job that releases expired reservations exactly once.
   *Done when:* repeated runs change nothing further. *Needs:* P3-03, P3-04.
-- [ ] **P3-06 · FEFO allocation** (1 d)
+  *Status:* done: the worker releases holds past `expiresAt` every minute; a hold closes exactly once, so repeated runs change nothing.
+- [x] **P3-06 · FEFO allocation** (1 d)
   Allocate the earliest unexpired batch first.
   *Done when:* multi-batch cases pass.
-- [ ] **P3-07 · Stock adjustments** (2 d)
+  *Status:* done: holds take the earliest-expiring unexpired batch first; stock that never expires is used last.
+- [x] **P3-07 · Stock adjustments** (2 d)
   Damage, loss and count corrections with reasons and approval.
   *Done when:* unapproved adjustments do not change stock.
-- [ ] **P3-08 · Warehouse transfers** (1 d)
+  *Status:* done: a request changes nothing until a different person with `inventory.adjust.approve` approves it; reject leaves stock untouched. Portal *Inventory > Corrections*.
+- [x] **P3-08 · Warehouse transfers** (1 d)
   Dispatch and receive stock between warehouses in the same country.
   *Done when:* in-transit stock is not sellable.
-- [ ] **P3-09 · Suppliers and purchase orders** (2 d)
+  *Status:* done: sending takes stock out of sale into transit, keeping batch and expiry; receiving puts the same batches into the destination. Same country only. Portal *Inventory > Transfers*.
+- [x] **P3-09 · Suppliers and purchase orders** (2 d)
   Supplier records and purchase orders with statuses.
   *Done when:* orders can be created, approved and cancelled.
-- [ ] **P3-10 · Goods receipts** (1.5 d)
+  *Status:* done: suppliers and purchase orders (`PO-LK-2026-00001`); the creator cannot approve their own order; draft or approved orders can be cancelled. Portal *Inventory > Purchasing*.
+- [x] **P3-10 · Goods receipts** (1.5 d)
   Receive full or partial deliveries with accepted and rejected quantities and batches.
   *Done when:* only accepted quantities enter stock.
-- [ ] **P3-11 · Stock alerts** (0.5 d)
+  *Status:* done: partial deliveries with accepted and rejected units and a batch for accepted ones; only accepted units enter stock and more than is outstanding is refused.
+- [x] **P3-11 · Stock alerts** (0.5 d)
   Low-stock and near-expiry alerts.
   *Done when:* thresholds trigger once per condition.
+  *Status:* done: low stock (per-offer level, default 5) and near expiry (7 days) open one alert per condition, emit one outbox event, and close when the condition clears.
 - [x] **P3-12 · Concurrency and reconciliation tests** (1 d)
   Last-unit load test and a check that balances equal the sum of movements.
   *Done when:* both run in CI.
