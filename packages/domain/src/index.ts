@@ -11,3 +11,4 @@ export * from './identity/passwords.js';
 export * from './identity/permissions.js';
 export * from './identity/session.service.js';
 export * from './identity/tokens.js';
+export * from './pricing/pricing.js';

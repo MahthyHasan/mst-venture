@@ -187,6 +187,35 @@ describe('orders from destination to delivery', () => {
       expect(await models.Order.countDocuments()).toBe(3);
     });
 
+    it('gives one order to 100 simultaneous requests for the last unit', async () => {
+      await catalog.createProduct(people['lk.ops']!, {
+        sku: 'LAST-1',
+        name: 'Last unit',
+        nameAr: 'آخر وحدة',
+        category: 'Staples',
+        unit: '1 kg',
+        markets: [
+          { countryCode: 'LK', price: 10_000, stock: 1, isAvailable: true },
+        ],
+      });
+      const input = await cart('LK', 'LAST-1', 1);
+
+      const results = await Promise.allSettled(
+        Array.from({ length: 100 }, (_, i) =>
+          orders.checkout(people.buyer!, {
+            ...input,
+            idempotencyKey: `last-unit-${i}`,
+          }),
+        ),
+      );
+
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      expect(await stockOf('LK', 'LAST-1')).toEqual([0, 1]);
+      const product = await bySku('LK', 'LAST-1').catch(() => undefined);
+      // Sold out, so the shop no longer offers it.
+      expect(product?.inStock ?? 0).toBe(0);
+    });
+
     it('creates one order from repeated requests', async () => {
       const input = await cart('LK');
       const results = await Promise.all(

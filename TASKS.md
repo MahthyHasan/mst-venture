@@ -30,7 +30,7 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
 | P0 | Foundation | 14 | 15 | 1-3 | In progress (9 of 14) |
 | P1 | Identity, access and markets | 11 | 20 | 4-7 | In progress (6 of 11) |
 | P2 | Addresses, zones and catalog | 13 | 25 | 8-12 | Not started |
-| P3 | Inventory and procurement | 12 | 20 | 13-16 | Not started |
+| P3 | Inventory and procurement | 12 | 20 | 13-16 | In progress (1 of 12) |
 | P4 | Storefront and cart | 11 | 25 | 17-21 | Not started |
 | P5 | Checkout, orders and payments | 17 | 35 | 22-28 | Not started |
 | P6 | Fulfilment | 6 | 15 | 29-31 | Not started |
@@ -201,6 +201,7 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
 - [ ] **P2-09 · Tax rules** (2 d)
   Tax categories and inclusive or exclusive rates per market, with one shared rounding rule.
   *Done when:* calculation tests pass for both markets.
+  *Status:* the calculation and the shared rounding rule (half up, integers only) are done in `packages/domain/src/pricing`, with table-driven tests for LKR and QAR. Open: tax categories and rates stored per market, set in the portal, and shown on orders.
 - [ ] **P2-10 · Translations** (1 d)
   English and Arabic content for products and categories with a fallback rule.
   *Done when:* missing translations are listed in the portal.
@@ -252,9 +253,10 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
 - [ ] **P3-11 · Stock alerts** (0.5 d)
   Low-stock and near-expiry alerts.
   *Done when:* thresholds trigger once per condition.
-- [ ] **P3-12 · Concurrency and reconciliation tests** (1 d)
+- [x] **P3-12 · Concurrency and reconciliation tests** (1 d)
   Last-unit load test and a check that balances equal the sum of movements.
   *Done when:* both run in CI.
+  *Status:* done: 100 simultaneous requests for the last unit give one order, and balances equal the stock history. Both are integration tests, which CI runs. Repeat the load test when batches and reservation expiry arrive.
 
 ## P4: Storefront and cart (25 days)
 
@@ -281,6 +283,7 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
 - [ ] **P4-07 · Pricing engine** (3 d)
   One server calculation for price, discount, tax and delivery fee.
   *Done when:* table-driven tests pass for both currencies.
+  *Status:* the calculation (`calculateTotals`) is built, tested and used by every quote and order. Open: discounts from coupons (P4-09) and tax rules (P2-09) feed into it.
 - [ ] **P4-08 · Cart per market** (3 d)
   Guest and account carts, merge at login, revalidation after address changes.
   *Done when:* items never cross markets. *Needs:* P4-07.

@@ -1,3 +1,4 @@
+import { calculateTotals } from '../pricing/pricing.js';
 import type {
   AreaList,
   CreateProductRequest,
@@ -150,16 +151,17 @@ export class CatalogService {
       };
     });
 
-    const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
+    // The one calculation of what an order costs. No tax rules are configured
+    // yet (P2-09), so only items and the delivery fee count.
+    const { subtotal, deliveryFee, grandTotal } = calculateTotals({
+      lines,
+      deliveryFee: area.deliveryFee,
+    });
     return {
       market,
       area,
       lines,
-      totals: {
-        subtotal,
-        deliveryFee: area.deliveryFee,
-        grandTotal: subtotal + area.deliveryFee,
-      },
+      totals: { subtotal, deliveryFee, grandTotal },
     };
   }
 
