@@ -24,11 +24,23 @@ export const dbEnvSchema = z.object({
   MONGODB_URI: mongoUri,
 });
 
+/** Which card provider each country uses. `none` means cards are not offered. */
+const paymentProvider = z.enum(['none', 'mock']).optional();
+
 export const workerEnvSchema = z.object({
   NODE_ENV: nodeEnv,
   LOG_LEVEL: logLevel,
   MONGODB_URI: mongoUri,
   REDIS_URL: redisUrl,
+  PAYMENT_PROVIDER_LK: paymentProvider,
+  PAYMENT_PROVIDER_QA: paymentProvider,
+  /** Signs the reports the stand-in provider sends. Real providers have their own. */
+  PAYMENT_WEBHOOK_SECRET: z
+    .string()
+    .min(16, 'must be at least 16 characters')
+    .default('dev-only-webhook-secret-0000'),
+  /** The public address of the website, where buyers return after paying. */
+  WEB_PUBLIC_URL: z.url().default('http://localhost:3000'),
 });
 
 export const apiEnvSchema = workerEnvSchema
@@ -76,6 +88,16 @@ export const apiEnvSchema = workerEnvSchema
   .refine(
     (env) =>
       env.NODE_ENV !== 'production' ||
+      (env.PAYMENT_PROVIDER_LK !== 'mock' &&
+        env.PAYMENT_PROVIDER_QA !== 'mock'),
+    {
+      path: ['PAYMENT_PROVIDER_LK'],
+      message: 'the stand-in payment provider cannot be used in production',
+    },
+  )
+  .refine(
+    (env) =>
+      env.NODE_ENV !== 'production' ||
       !env.MFA_ENCRYPTION_KEY.startsWith('dev-only'),
     {
       path: ['MFA_ENCRYPTION_KEY'],
@@ -89,6 +111,19 @@ export const apiEnvSchema = workerEnvSchema
         ? env.NODE_ENV === 'production'
         : env.ADMIN_MFA_REQUIRED === 'true',
   }));
+
+/** The card provider of each country: what is set, or `mock` for development. */
+export function paymentProviders(env: {
+  NODE_ENV: string;
+  PAYMENT_PROVIDER_LK?: 'none' | 'mock' | undefined;
+  PAYMENT_PROVIDER_QA?: 'none' | 'mock' | undefined;
+}): { LK: 'none' | 'mock'; QA: 'none' | 'mock' } {
+  const fallback = env.NODE_ENV === 'production' ? 'none' : 'mock';
+  return {
+    LK: env.PAYMENT_PROVIDER_LK ?? fallback,
+    QA: env.PAYMENT_PROVIDER_QA ?? fallback,
+  };
+}
 
 export type DbEnv = z.output<typeof dbEnvSchema>;
 export type WorkerEnv = z.output<typeof workerEnvSchema>;

@@ -9,6 +9,7 @@ const amount = z.int().min(0).max(1_000_000_000);
 const quantity = z.int().min(1).max(99);
 
 export const ORDER_STATUSES = [
+  'pending_payment',
   'confirmed',
   'picking',
   'packed',
@@ -20,9 +21,39 @@ export const ORDER_STATUSES = [
 ] as const;
 export const orderStatusSchema = z.enum(ORDER_STATUSES);
 
-export const PAYMENT_METHODS = ['cash_on_delivery', 'test_card'] as const;
+/**
+ * How a buyer can pay. `test_card` is a development stand-in that is paid at
+ * once; it is refused in production.
+ */
+export const PAYMENT_METHODS = [
+  'cash_on_delivery',
+  'card',
+  'bank_transfer',
+  'test_card',
+] as const;
 export const paymentMethodSchema = z.enum(PAYMENT_METHODS);
-export const paymentStatusSchema = z.enum(['unpaid', 'paid', 'refunded']);
+/** Money received. Refunds have their own field, `refundStatus`. */
+export const paymentStatusSchema = z.enum([
+  'unpaid',
+  'pending',
+  'under_review',
+  'paid',
+  'failed',
+]);
+export const refundStatusSchema = z.enum([
+  'none',
+  'pending',
+  'partial',
+  'full',
+]);
+
+/** A delivery slot, kept on the order as it was when booked. */
+export const slotChoiceSchema = z.strictObject({
+  /** The local date, YYYY-MM-DD. */
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  /** The slot's start time, HH:MM. */
+  start: z.string().regex(/^\d{2}:\d{2}$/),
+});
 
 export const areaSchema = z.object({
   code: z.string(),
@@ -104,11 +135,20 @@ const totalsSchema = z.object({
   grandTotal: amount,
 });
 
+export const paymentOptionSchema = z.object({
+  method: paymentMethodSchema,
+  available: z.boolean(),
+  /** Why it cannot be chosen, when it cannot. */
+  reason: z.string().optional(),
+});
+
 export const quoteSchema = z.object({
   countryCode: countryCodeSchema,
   currency: currencyCodeSchema,
   lines: z.array(lineSchema),
   totals: totalsSchema,
+  /** How this order can be paid, decided by the market and the total. */
+  paymentOptions: z.array(paymentOptionSchema).default([]),
 });
 
 export const checkoutRequestSchema = z.strictObject({
@@ -131,6 +171,10 @@ export const checkoutRequestSchema = z.strictObject({
     .regex(/^[A-Z0-9][A-Z0-9-]{2,23}$/, 'That is not a valid code')
     .optional(),
   paymentMethod: paymentMethodSchema,
+  /** The delivery slot, for a location inside a zone. */
+  slot: slotChoiceSchema.optional(),
+  /** The language messages about this order are written in. */
+  locale: z.enum(['en', 'ar']).optional(),
   /** The total the buyer saw. The order is refused if it has changed. */
   expectedTotal: amount,
   /** Repeating a request with the same key returns the same order. */
@@ -146,6 +190,18 @@ export const orderSchema = z.object({
   status: orderStatusSchema,
   paymentMethod: paymentMethodSchema,
   paymentStatus: paymentStatusSchema,
+  refundStatus: refundStatusSchema.default('none'),
+  /** Money taken back so far, in minor units. */
+  refundedAmount: amount.default(0),
+  slot: z
+    .object({
+      date: z.string(),
+      label: z.string(),
+      start: z.string(),
+      end: z.string(),
+      startsAt: z.iso.datetime(),
+    })
+    .optional(),
   recipient: z.object({
     name: z.string(),
     phone: z.string(),
@@ -167,8 +223,30 @@ export const orderSchema = z.object({
 });
 export const orderListSchema = z.object({ orders: z.array(orderSchema) });
 /** What the buyer sees: includes the code to give the driver. */
+export const buyerPaymentSchema = z.object({
+  id,
+  method: paymentMethodSchema,
+  status: z.enum([
+    'pending',
+    'under_review',
+    'succeeded',
+    'failed',
+    'cancelled',
+  ]),
+  amount,
+  /** Where to pay by card, while it is waiting. */
+  checkoutUrl: z.string().optional(),
+  /** Pay before this time or the order is cancelled. */
+  dueAt: z.iso.datetime().optional(),
+  /** For a bank transfer: where to send it and what to write on it. */
+  bank: z.object({ details: z.string(), reference: z.string() }).optional(),
+  /** True once a proof of transfer was uploaded. */
+  proofUploaded: z.boolean().default(false),
+  failureReason: z.string().optional(),
+});
 export const buyerOrderSchema = orderSchema.extend({
   deliveryCode: z.string(),
+  payment: buyerPaymentSchema.optional(),
 });
 export const buyerOrderListSchema = z.object({
   orders: z.array(buyerOrderSchema),
@@ -315,6 +393,9 @@ export type Area = z.infer<typeof areaSchema>;
 export type AreaList = z.infer<typeof areaListSchema>;
 export type Product = z.infer<typeof productSchema>;
 export type ProductList = z.infer<typeof productListSchema>;
+export type BuyerPayment = z.infer<typeof buyerPaymentSchema>;
+export type PaymentOption = z.infer<typeof paymentOptionSchema>;
+export type RefundStatus = z.infer<typeof refundStatusSchema>;
 export type QuoteRequest = z.infer<typeof quoteRequestSchema>;
 export type Quote = z.infer<typeof quoteSchema>;
 export type CheckoutRequest = z.infer<typeof checkoutRequestSchema>;

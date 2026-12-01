@@ -1,3 +1,7 @@
+import {
+  marketPaymentSettingsSchema,
+  marketPaymentUpdateSchema,
+} from './payments.js';
 import { z } from 'zod';
 import { emailSchema } from './auth.js';
 import { countryCodeSchema, currencyCodeSchema } from './markets.js';
@@ -91,6 +95,7 @@ export const setupMarketSchema = z.object({
   currency: currencyCodeSchema,
   timeZone: z.string(),
   isEnabled: z.boolean(),
+  payment: marketPaymentSettingsSchema,
 });
 
 const locationCode = z
@@ -141,6 +146,8 @@ export const setupSchema = z.object({
 export const updateMarketRequestSchema = z.strictObject({
   name: z.string().trim().min(2).max(100).optional(),
   isEnabled: z.boolean().optional(),
+  /** How buyers may pay in this market. */
+  payment: marketPaymentUpdateSchema.optional(),
 });
 export const updateOrganizationRequestSchema = z.strictObject({
   name: z.string().trim().min(2).max(100),

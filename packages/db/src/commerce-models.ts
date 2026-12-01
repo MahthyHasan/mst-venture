@@ -116,7 +116,8 @@ const orderEvent = new Schema(
   {
     status: { type: String, enum: ORDER_STATUSES, required: true },
     at: { type: Date, required: true },
-    actorUserId: objectId,
+    /** Empty when the system made the change, such as an expired payment. */
+    actorUserId: { type: Schema.Types.ObjectId },
     note: { type: String },
   },
   { _id: false, strict: 'throw' },
@@ -135,8 +136,27 @@ export const orderSchema = new Schema(
     paymentMethod: { type: String, enum: PAYMENT_METHODS, required: true },
     paymentStatus: {
       type: String,
-      enum: ['unpaid', 'paid', 'refunded'] as const,
+      enum: ['unpaid', 'pending', 'under_review', 'paid', 'failed'] as const,
       required: true,
+    },
+    refundStatus: {
+      type: String,
+      enum: ['none', 'pending', 'partial', 'full'] as const,
+      required: true,
+      default: 'none',
+    },
+    refundedAmount: { type: Number, min: 0, default: 0 },
+    /** An unpaid online order is cancelled if this time passes. */
+    paymentDueAt: { type: Date },
+    locale: { type: String, enum: ['en', 'ar'] as const, default: 'en' },
+    /** The slot booked for delivery, as it was when booked. */
+    deliverySlot: {
+      zoneId: { type: Schema.Types.ObjectId },
+      date: { type: String },
+      label: { type: String },
+      start: { type: String },
+      end: { type: String },
+      startsAt: { type: Date },
     },
     recipient: {
       name: text,

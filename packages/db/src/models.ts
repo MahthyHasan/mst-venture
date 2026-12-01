@@ -24,6 +24,15 @@ import {
   couponUsageSchema,
 } from './storefront-models.js';
 import {
+  idempotencyKeySchema,
+  mockTransactionSchema,
+  notificationLogSchema,
+  paymentEventSchema,
+  paymentSchema,
+  reconciliationReportSchema,
+  refundSchema,
+} from './payment-models.js';
+import {
   brandSchema,
   categorySchema,
   priceChangeSchema,
@@ -62,6 +71,15 @@ export const marketSchema = new Schema(
     currencyExponent: { type: Number, required: true, min: 0, max: 4 },
     timeZone: { type: String, required: true },
     isEnabled: { type: Boolean, required: true, default: false },
+    /** How buyers in this market may pay. Card needs a payment provider. */
+    payment: {
+      codEnabled: { type: Boolean, default: true },
+      /** Largest order total (minor units) that may be paid in cash. */
+      codMaxTotal: { type: Number, min: 1 },
+      bankTransferEnabled: { type: Boolean, default: false },
+      /** Account details shown to buyers who pay by bank transfer. */
+      bankDetails: { type: String },
+    },
   },
   baseSchemaOptions,
 );
@@ -155,6 +173,33 @@ export function getModels(connection: Connection) {
       'couponUsages',
     ),
     Cart: connection.model('Cart', cartSchema, 'carts'),
+    Payment: connection.model('Payment', paymentSchema, 'payments'),
+    PaymentEvent: connection.model(
+      'PaymentEvent',
+      paymentEventSchema,
+      'paymentEvents',
+    ),
+    Refund: connection.model('Refund', refundSchema, 'refunds'),
+    IdempotencyKey: connection.model(
+      'IdempotencyKey',
+      idempotencyKeySchema,
+      'idempotencyKeys',
+    ),
+    ReconciliationReport: connection.model(
+      'ReconciliationReport',
+      reconciliationReportSchema,
+      'reconciliationReports',
+    ),
+    MockTransaction: connection.model(
+      'MockTransaction',
+      mockTransactionSchema,
+      'mockTransactions',
+    ),
+    NotificationLog: connection.model(
+      'NotificationLog',
+      notificationLogSchema,
+      'notificationLogs',
+    ),
     Zone: connection.model('Zone', zoneSchema, 'zones'),
     SlotBooking: connection.model(
       'SlotBooking',

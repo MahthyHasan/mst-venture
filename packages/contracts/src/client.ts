@@ -64,6 +64,13 @@ import type {
   CouponInput,
   CouponUpdate,
 } from './storefront.js';
+import type {
+  PaymentFilter,
+  PaymentReject,
+  ReconciliationRun,
+  RefundDecision,
+  RefundRequest,
+} from './payments.js';
 import { apiErrorSchema } from './errors.js';
 import { API_BASE_PATH, apiRoutes, type RouteContract } from './routes.js';
 
@@ -205,6 +212,31 @@ export function createApiClient(options: ApiClientOptions) {
     createCoupon: (body: CouponInput) => request('createCoupon', { body }),
     updateCoupon: (id: string, body: CouponUpdate) =>
       request('updateCoupon', { params: { id }, body }),
+    payOrder: (id: string) => request('payOrder', { params: { id } }),
+    uploadPaymentProof: (id: string, file: Blob) => {
+      const form = new FormData();
+      form.append('file', file);
+      return request('uploadPaymentProof', { params: { id }, form });
+    },
+    mockPayment: (ref: string) => request('mockPayment', { params: { ref } }),
+    completeMockPayment: (ref: string, outcome: 'success' | 'failure') =>
+      request('completeMockPayment', { params: { ref, outcome } }),
+    payments: (filter: PaymentFilter['filter'] = 'attention') =>
+      request('payments', { query: { filter } }),
+    paymentProof: (id: string) => request('paymentProof', { params: { id } }),
+    verifyPayment: (id: string) => request('verifyPayment', { params: { id } }),
+    rejectPayment: (id: string, body: PaymentReject) =>
+      request('rejectPayment', { params: { id }, body }),
+    refunds: () => request('refunds'),
+    requestRefund: (orderId: string, body: RefundRequest) =>
+      request('requestRefund', { params: { id: orderId }, body }),
+    approveRefund: (id: string, body: RefundDecision = {}) =>
+      request('approveRefund', { params: { id }, body }),
+    rejectRefund: (id: string, body: RefundDecision = {}) =>
+      request('rejectRefund', { params: { id }, body }),
+    reconciliationReports: () => request('reconciliationReports'),
+    runReconciliation: (body: ReconciliationRun) =>
+      request('runReconciliation', { body }),
     quote: (country: CountryCode, body: QuoteRequest) =>
       request('quote', { params: { country }, body }),
     checkout: (body: CheckoutRequest) => request('checkout', { body }),
