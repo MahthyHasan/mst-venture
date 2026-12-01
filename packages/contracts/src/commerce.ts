@@ -1,0 +1,208 @@
+import { z } from 'zod';
+import { phoneSchema } from './auth.js';
+import { countryCodeSchema, currencyCodeSchema } from './markets.js';
+
+const id = z.string().regex(/^[0-9a-f]{24}$/, 'Not a valid ID');
+/** Money in minor units, such as cents. Never a decimal number. */
+const amount = z.int().min(0).max(1_000_000_000);
+const quantity = z.int().min(1).max(99);
+
+export const ORDER_STATUSES = [
+  'confirmed',
+  'picking',
+  'packed',
+  'ready_for_dispatch',
+  'out_for_delivery',
+  'delivery_failed',
+  'delivered',
+  'cancelled',
+] as const;
+export const orderStatusSchema = z.enum(ORDER_STATUSES);
+
+export const PAYMENT_METHODS = ['cash_on_delivery', 'test_card'] as const;
+export const paymentMethodSchema = z.enum(PAYMENT_METHODS);
+export const paymentStatusSchema = z.enum(['unpaid', 'paid', 'refunded']);
+
+export const areaSchema = z.object({
+  code: z.string(),
+  name: z.string(),
+  deliveryFee: amount,
+});
+export const areaListSchema = z.object({ areas: z.array(areaSchema) });
+
+export const productSchema = z.object({
+  id,
+  sku: z.string(),
+  name: z.string(),
+  nameAr: z.string(),
+  category: z.string(),
+  unit: z.string(),
+  icon: z.string(),
+  price: amount,
+  currency: currencyCodeSchema,
+  inStock: z.int().min(0),
+});
+export const productListSchema = z.object({
+  products: z.array(productSchema),
+});
+
+const cartItemSchema = z.strictObject({ productId: id, quantity });
+const cartSchema = z
+  .array(cartItemSchema)
+  .min(1, 'The cart is empty')
+  .max(50)
+  .refine(
+    (items) => new Set(items.map((i) => i.productId)).size === items.length,
+    { message: 'List each product once' },
+  );
+
+export const quoteRequestSchema = z.strictObject({
+  areaCode: z.string().min(1).max(40),
+  items: cartSchema,
+});
+
+const lineSchema = z.object({
+  productId: id,
+  sku: z.string(),
+  name: z.string(),
+  unit: z.string(),
+  unitPrice: amount,
+  quantity,
+  lineTotal: amount,
+});
+const totalsSchema = z.object({
+  subtotal: amount,
+  deliveryFee: amount,
+  grandTotal: amount,
+});
+
+export const quoteSchema = z.object({
+  countryCode: countryCodeSchema,
+  currency: currencyCodeSchema,
+  lines: z.array(lineSchema),
+  totals: totalsSchema,
+});
+
+export const checkoutRequestSchema = z.strictObject({
+  countryCode: countryCodeSchema,
+  areaCode: z.string().min(1).max(40),
+  items: cartSchema,
+  recipient: z.strictObject({
+    name: z.string().trim().min(1).max(100),
+    phone: phoneSchema,
+    instructions: z.string().trim().max(300).optional(),
+  }),
+  addressLine: z.string().trim().min(3).max(200),
+  paymentMethod: paymentMethodSchema,
+  /** The total the buyer saw. The order is refused if it has changed. */
+  expectedTotal: amount,
+  /** Repeating a request with the same key returns the same order. */
+  idempotencyKey: z.string().min(8).max(80),
+});
+
+export const orderSchema = z.object({
+  id,
+  orderNumber: z.string(),
+  countryCode: countryCodeSchema,
+  currency: currencyCodeSchema,
+  timeZone: z.string(),
+  status: orderStatusSchema,
+  paymentMethod: paymentMethodSchema,
+  paymentStatus: paymentStatusSchema,
+  recipient: z.object({
+    name: z.string(),
+    phone: z.string(),
+    instructions: z.string().optional(),
+  }),
+  address: z.object({ line: z.string(), areaName: z.string() }),
+  lines: z.array(lineSchema),
+  totals: totalsSchema,
+  history: z.array(
+    z.object({
+      status: orderStatusSchema,
+      at: z.iso.datetime(),
+      note: z.string().optional(),
+    }),
+  ),
+  driver: z.object({ id, name: z.string() }).optional(),
+  createdAt: z.iso.datetime(),
+});
+export const orderListSchema = z.object({ orders: z.array(orderSchema) });
+/** What the buyer sees: includes the code to give the driver. */
+export const buyerOrderSchema = orderSchema.extend({
+  deliveryCode: z.string(),
+});
+export const buyerOrderListSchema = z.object({
+  orders: z.array(buyerOrderSchema),
+});
+
+export const advanceRequestSchema = z.strictObject({
+  to: z.enum(['picking', 'packed', 'ready_for_dispatch', 'cancelled']),
+});
+export const assignRequestSchema = z.strictObject({ driverId: id });
+
+export const driverSchema = z.object({
+  id,
+  name: z.string(),
+  countryCode: countryCodeSchema,
+});
+export const driverListSchema = z.object({ drivers: z.array(driverSchema) });
+
+export const completeDeliveryRequestSchema = z.strictObject({
+  code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit code'),
+  /** Required for cash on delivery: the amount received. */
+  cashCollected: amount.optional(),
+});
+export const failDeliveryRequestSchema = z.strictObject({
+  reason: z.string().trim().min(3).max(200),
+});
+
+export const stockItemSchema = z.object({
+  /** ID of this product's settings in one market. */
+  id,
+  countryCode: countryCodeSchema,
+  currency: currencyCodeSchema,
+  sku: z.string(),
+  name: z.string(),
+  price: amount,
+  isAvailable: z.boolean(),
+  available: z.int(),
+  reserved: z.int(),
+});
+export const stockListSchema = z.object({ items: z.array(stockItemSchema) });
+export const stockUpdateRequestSchema = z
+  .strictObject({
+    price: amount.min(1).optional(),
+    isAvailable: z.boolean().optional(),
+    stockChange: z.int().min(-100_000).max(100_000).optional(),
+    reason: z.string().trim().min(3).max(200).optional(),
+  })
+  .refine((v) => !v.stockChange || v.reason, {
+    message: 'Give a reason for changing stock',
+    path: ['reason'],
+  });
+
+export type OrderStatus = z.infer<typeof orderStatusSchema>;
+export type PaymentMethod = z.infer<typeof paymentMethodSchema>;
+export type Area = z.infer<typeof areaSchema>;
+export type AreaList = z.infer<typeof areaListSchema>;
+export type Product = z.infer<typeof productSchema>;
+export type ProductList = z.infer<typeof productListSchema>;
+export type QuoteRequest = z.infer<typeof quoteRequestSchema>;
+export type Quote = z.infer<typeof quoteSchema>;
+export type CheckoutRequest = z.infer<typeof checkoutRequestSchema>;
+export type Order = z.infer<typeof orderSchema>;
+export type OrderList = z.infer<typeof orderListSchema>;
+export type BuyerOrder = z.infer<typeof buyerOrderSchema>;
+export type BuyerOrderList = z.infer<typeof buyerOrderListSchema>;
+export type AdvanceRequest = z.infer<typeof advanceRequestSchema>;
+export type AssignRequest = z.infer<typeof assignRequestSchema>;
+export type Driver = z.infer<typeof driverSchema>;
+export type DriverList = z.infer<typeof driverListSchema>;
+export type CompleteDeliveryRequest = z.infer<
+  typeof completeDeliveryRequestSchema
+>;
+export type FailDeliveryRequest = z.infer<typeof failDeliveryRequestSchema>;
+export type StockItem = z.infer<typeof stockItemSchema>;
+export type StockList = z.infer<typeof stockListSchema>;
+export type StockUpdateRequest = z.infer<typeof stockUpdateRequestSchema>;

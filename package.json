@@ -19,7 +19,8 @@
     "infra:logs": "docker compose -f infra/docker-compose.yml logs -f",
     "db:migrate": "turbo run build --filter=@mst/db && pnpm --filter @mst/db run migrate",
     "db:seed": "turbo run build --filter=@mst/db && pnpm --filter @mst/db run seed",
-    "db:reset": "turbo run build --filter=@mst/db && pnpm --filter @mst/db run reset"
+    "db:reset": "turbo run build --filter=@mst/db && pnpm --filter @mst/db run reset",
+    "db:demo": "turbo run build --filter=@mst/domain && pnpm --filter @mst/domain run demo"
   },
   "devDependencies": {
     "prettier": "^3.4.2",

@@ -1,4 +1,4 @@
-import type { SessionList, TokenPair } from '@mst/contracts';
+import type { RoleAssignment, SessionList, TokenPair } from '@mst/contracts';
 import type { Models } from '@mst/db';
 import { Types } from 'mongoose';
 import { DomainError } from '../errors.js';
@@ -20,12 +20,24 @@ export interface Principal {
   userId: string;
   sessionId: string;
   organizationId: string;
+  /** Staff access. Empty for customers. */
+  roles: RoleAssignment[];
 }
 
 type RevokeReason = 'logout' | 'reuse' | 'account';
 
 const signedOut = () =>
   new DomainError('UNAUTHENTICATED', 'Sign in again to continue.');
+
+/** Plain role objects from the stored account. */
+export function toRoles(
+  stored: { role: string; countryCode?: string | null }[] | null | undefined,
+): RoleAssignment[] {
+  return (stored ?? []).map(
+    ({ role, countryCode }) =>
+      ({ role, ...(countryCode && { countryCode }) }) as RoleAssignment,
+  );
+}
 
 export class SessionService {
   constructor(
@@ -148,12 +160,16 @@ export class SessionService {
         expiresAt: { $gt: now },
       }),
       this.models.User.findOne({ _id: claims.userId, status: 'active' })
-        .select('organizationId')
+        .select('organizationId roles')
         .lean(),
     ]);
     if (!session || !user) throw signedOut();
 
-    return { ...claims, organizationId: user.organizationId.toString() };
+    return {
+      ...claims,
+      organizationId: user.organizationId.toString(),
+      roles: toRoles(user.roles),
+    };
   }
 
   async list(principal: Principal): Promise<SessionList> {

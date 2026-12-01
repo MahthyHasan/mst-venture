@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { roleAssignmentSchema } from './roles.js';
 
 export const PASSWORD_MIN_LENGTH = 10;
 export const PASSWORD_MAX_LENGTH = 128;
@@ -61,6 +62,8 @@ export const userSchema = z.object({
   name: z.string(),
   email: z.string().optional(),
   phone: z.string().optional(),
+  /** Empty for customers. */
+  roles: z.array(roleAssignmentSchema),
 });
 
 export const tokenPairSchema = z.object({

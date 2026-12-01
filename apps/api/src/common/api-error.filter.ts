@@ -12,6 +12,8 @@ import type { Request, Response } from 'express';
 
 const domainStatus: Record<DomainErrorCode, HttpStatus> = {
   UNAUTHENTICATED: HttpStatus.UNAUTHORIZED,
+  FORBIDDEN: HttpStatus.FORBIDDEN,
+  INVALID: HttpStatus.UNPROCESSABLE_ENTITY,
   CONFLICT: HttpStatus.CONFLICT,
   NOT_FOUND: HttpStatus.NOT_FOUND,
 };

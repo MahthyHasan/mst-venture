@@ -56,13 +56,17 @@ describe('authentication over HTTP', () => {
   it.each(routes)(
     '%s exists and enforces its declared access',
     async (_name, route) => {
-      const path = `/api/v1${route.path.replace('{id}', 'a'.repeat(24))}`;
+      const path = `/api/v1${route.path
+        .replace('{id}', 'a'.repeat(24))
+        .replace('{country}', 'LK')}`;
       const response = await http()[route.method](path);
 
       if (route.access === 'bearer') {
         expect(response.status).toBe(401);
       } else {
-        expect([401, 404]).not.toContain(response.status);
+        // A closed market answers 404, so only sign-in refusals matter here.
+        expect(response.status).not.toBe(401);
+        expect(response.text).not.toContain('Cannot ');
       }
     },
   );

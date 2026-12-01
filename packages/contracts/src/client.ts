@@ -1,5 +1,13 @@
 import type { z } from 'zod';
 import type { LoginRequest, RegisterRequest } from './auth.js';
+import type {
+  AdvanceRequest,
+  CheckoutRequest,
+  CompleteDeliveryRequest,
+  QuoteRequest,
+  StockUpdateRequest,
+} from './commerce.js';
+import type { CountryCode } from './markets.js';
 import { apiErrorSchema } from './errors.js';
 import { API_BASE_PATH, apiRoutes, type RouteContract } from './routes.js';
 
@@ -22,6 +30,7 @@ export class ApiRequestError extends Error {
     message: string,
     readonly status?: number,
     readonly requestId?: string,
+    readonly details?: string[],
   ) {
     super(message);
   }
@@ -82,8 +91,14 @@ export function createApiClient(options: ApiClientOptions) {
 
     const failure = apiErrorSchema.safeParse(body);
     if (!response.ok && failure.success) {
-      const { code, message, requestId } = failure.data.error;
-      throw new ApiRequestError(code, message, response.status, requestId);
+      const { code, message, requestId, details } = failure.data.error;
+      throw new ApiRequestError(
+        code,
+        message,
+        response.status,
+        requestId,
+        details,
+      );
     }
     throw new ApiRequestError(
       'INVALID_RESPONSE',
@@ -106,6 +121,31 @@ export function createApiClient(options: ApiClientOptions) {
     me: () => request('me'),
     sessions: () => request('sessions'),
     revokeSession: (id: string) => request('revokeSession', { params: { id } }),
+    areas: (country: CountryCode) => request('areas', { params: { country } }),
+    products: (country: CountryCode) =>
+      request('products', { params: { country } }),
+    quote: (country: CountryCode, body: QuoteRequest) =>
+      request('quote', { params: { country }, body }),
+    checkout: (body: CheckoutRequest) => request('checkout', { body }),
+    myOrders: () => request('myOrders'),
+    cancelOrder: (id: string) => request('cancelOrder', { params: { id } }),
+    staffOrders: () => request('staffOrders'),
+    advanceOrder: (id: string, to: AdvanceRequest['to']) =>
+      request('advanceOrder', { params: { id }, body: { to } }),
+    assignDriver: (id: string, driverId: string) =>
+      request('assignDriver', { params: { id }, body: { driverId } }),
+    redispatchOrder: (id: string) =>
+      request('redispatchOrder', { params: { id } }),
+    drivers: () => request('drivers'),
+    stock: () => request('stock'),
+    updateStock: (id: string, body: StockUpdateRequest) =>
+      request('updateStock', { params: { id }, body }),
+    driverJobs: () => request('driverJobs'),
+    startDelivery: (id: string) => request('startDelivery', { params: { id } }),
+    completeDelivery: (id: string, body: CompleteDeliveryRequest) =>
+      request('completeDelivery', { params: { id }, body }),
+    failDelivery: (id: string, reason: string) =>
+      request('failDelivery', { params: { id }, body: { reason } }),
   };
 }
 

@@ -1,5 +1,13 @@
 import { CURRENCY_CODES } from '@mst/contracts';
 import { Schema, type Connection } from 'mongoose';
+import {
+  counterSchema,
+  deliveryAreaSchema,
+  marketProductSchema,
+  orderSchema,
+  productSchema,
+  stockMovementSchema,
+} from './commerce-models.js';
 import { sessionSchema, userSchema } from './identity-models.js';
 import { baseSchemaOptions, tenantFields } from './schema.js';
 
@@ -34,6 +42,24 @@ export function getModels(connection: Connection) {
     Market: connection.model('Market', marketSchema, 'markets'),
     User: connection.model('User', userSchema, 'users'),
     Session: connection.model('Session', sessionSchema, 'sessions'),
+    DeliveryArea: connection.model(
+      'DeliveryArea',
+      deliveryAreaSchema,
+      'deliveryAreas',
+    ),
+    Product: connection.model('Product', productSchema, 'products'),
+    MarketProduct: connection.model(
+      'MarketProduct',
+      marketProductSchema,
+      'marketProducts',
+    ),
+    StockMovement: connection.model(
+      'StockMovement',
+      stockMovementSchema,
+      'stockMovements',
+    ),
+    Order: connection.model('Order', orderSchema, 'orders'),
+    Counter: connection.model('Counter', counterSchema, 'counters'),
   };
 }
 

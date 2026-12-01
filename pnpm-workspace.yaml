@@ -24,3 +24,7 @@ catalog:
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
+
+# Security fix: older cross-spawn allows command injection on Windows.
+overrides:
+  cross-spawn: '^7.1.2'

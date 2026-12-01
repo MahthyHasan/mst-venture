@@ -9,6 +9,19 @@ Based on [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) version 2. "Plan §" r
 - IDs such as `P3-03` identify tasks in commits and notes. **Needs** shows important dependencies.
 - **Days** are full-time estimates that divide each phase's weeks into tasks. They are rough; record actual time and re-estimate at the end of Phase 2.
 
+## MVP demonstration (built ahead of plan)
+
+A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.md). It is **not** the same as finishing these tasks, so phase tasks stay unticked unless their "Done when" is fully met. Credentials needed to go live: [docs/CREDENTIALS.md](docs/CREDENTIALS.md).
+
+| Area | In the demonstration | Still open in the task list |
+|---|---|---|
+| Roles and country scope (P1-04, P1-05) | Fixed roles, country limits on every staff action, tested | Role management, scope for branches and warehouses |
+| Delivery areas (P2-03, P2-04) | Named areas with a fee | Map zones, slots, capacity |
+| Catalog (P2-05 to P2-09) | Products, per-market price and availability, stock | Categories, images, tax rules, import, translations |
+| Inventory (P3-01, P3-03) | Reserve, cancel, deliver, append-only history, no overselling | Batches and expiry, adjustments with approval, purchasing |
+| Storefront and checkout (P4, P5) | Destination, cart per market, server pricing, cash and test-card orders | Real payments, webhooks, refunds, coupons, notifications |
+| Fulfilment and delivery (P6, P7) | Status steps, driver assignment, code and cash proof | Pick lists, substitutions, offline, location, photos |
+
 ## Progress summary
 
 | Phase | Name | Tasks | Days | Weeks | Status |

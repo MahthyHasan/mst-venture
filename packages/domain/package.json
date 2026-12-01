@@ -15,9 +15,11 @@
     "lint": "oxlint --type-aware src/",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
-    "test:integration": "vitest run --config ./vitest.integration.config.ts"
+    "test:integration": "vitest run --config ./vitest.integration.config.ts",
+    "demo": "node dist/demo/cli.js"
   },
   "dependencies": {
+    "@mst/config": "workspace:*",
     "@mst/contracts": "workspace:*",
     "@mst/db": "workspace:*",
     "@node-rs/argon2": "^2.2.2",
@@ -25,7 +27,6 @@
     "mongoose": "catalog:"
   },
   "devDependencies": {
-    "@mst/config": "workspace:*",
     "@types/node": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",

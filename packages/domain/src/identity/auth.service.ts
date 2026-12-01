@@ -9,13 +9,14 @@ import {
 import { SEED_ORGANIZATION, type Models } from '@mst/db';
 import { DomainError } from '../errors.js';
 import { hashPassword, verifyPassword } from './passwords.js';
-import type { SessionService } from './session.service.js';
+import { toRoles, type SessionService } from './session.service.js';
 
 interface UserRecord {
   _id: { toString(): string };
   name: string;
   email?: string | null;
   phone?: string | null;
+  roles?: { role: string; countryCode?: string | null }[] | null;
 }
 
 function toUser(record: UserRecord): User {
@@ -24,6 +25,7 @@ function toUser(record: UserRecord): User {
     name: record.name,
     email: record.email ?? undefined,
     phone: record.phone ?? undefined,
+    roles: toRoles(record.roles),
   };
 }
 

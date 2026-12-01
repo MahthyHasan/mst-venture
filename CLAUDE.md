@@ -22,6 +22,7 @@ Read [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) for design and [TASKS.md](
 ```bash
 pnpm infra:up          # MongoDB, Redis, storage
 pnpm db:reset          # erase, migrate and seed the local database
+pnpm db:demo           # erase and load demonstration data and accounts
 pnpm dev
 pnpm build && pnpm typecheck && pnpm lint && pnpm test
 pnpm test:integration  # needs pnpm infra:up

@@ -1,3 +1,4 @@
+export * from './commerce-models.js';
 export * from './connection.js';
 export * from './countries.js';
 export * from './identity-models.js';

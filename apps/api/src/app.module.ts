@@ -4,6 +4,7 @@ import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { LoggerModule } from 'nestjs-pino';
 import { AuthModule } from './auth/auth.module.js';
+import { CommerceModule } from './commerce/commerce.module.js';
 import { loggerOptions } from './common/logger.js';
 import { HealthModule } from './health/health.module.js';
 import { MarketsModule } from './markets/markets.module.js';
@@ -21,6 +22,9 @@ export class AppModule {
         HealthModule.register(env.REDIS_URL),
         MarketsModule,
         AuthModule.register(env.JWT_SECRET),
+        CommerceModule.register({
+          allowTestPayments: env.NODE_ENV !== 'production',
+        }),
       ],
     };
   }

@@ -30,6 +30,10 @@ pnpm dev
 | API description (OpenAPI) | http://localhost:4000/api/v1/openapi.json |
 | Design sample (English and Arabic) | http://localhost:3000/design |
 
+## Demonstration
+
+Run `pnpm db:demo` and `pnpm dev`, then follow [docs/DEMO.md](docs/DEMO.md). Credentials needed to go live are listed in [docs/CREDENTIALS.md](docs/CREDENTIALS.md).
+
 ## Apps
 
 | App | Folder | Local address |

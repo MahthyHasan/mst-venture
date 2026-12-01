@@ -1,0 +1,416 @@
+import { dbEnvSchema, loadRootEnv, parseEnv } from '@mst/config';
+import type { CheckoutRequest, CountryCode } from '@mst/contracts';
+import {
+  connectDatabase,
+  getModels,
+  withDatabaseName,
+  type Models,
+} from '@mst/db';
+import type { Connection } from 'mongoose';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { seedDemo } from '../demo/seed-demo.js';
+import type { Principal } from '../identity/session.service.js';
+import { CatalogService } from './catalog.service.js';
+import { MAX_CODE_ATTEMPTS, OrderService } from './order.service.js';
+
+loadRootEnv();
+const uri = withDatabaseName(
+  parseEnv(dbEnvSchema).MONGODB_URI,
+  'mstventure_test_commerce',
+);
+
+describe('orders from destination to delivery', () => {
+  let connection: Connection;
+  let models: Models;
+  let catalog: CatalogService;
+  let orders: OrderService;
+  const people: Record<string, Principal> = {};
+
+  beforeAll(async () => {
+    connection = await connectDatabase(uri);
+  });
+
+  beforeEach(async () => {
+    await seedDemo(uri, 'test');
+    models = getModels(connection);
+    catalog = new CatalogService(connection, models);
+    orders = new OrderService(connection, models, catalog, {
+      allowTestPayments: true,
+    });
+    for (const user of await models.User.find().lean()) {
+      people[user.email!.split('@')[0]!] = {
+        userId: user._id.toString(),
+        sessionId: '0'.repeat(24),
+        organizationId: user.organizationId.toString(),
+        roles: (user.roles ?? []) as Principal['roles'],
+      };
+    }
+  });
+
+  afterAll(async () => {
+    await connection?.dropDatabase();
+    await connection?.close();
+  });
+
+  const bySku = async (country: CountryCode, sku: string) => {
+    const { products } = await catalog.products(country);
+    return products.find((p) => p.sku === sku)!;
+  };
+
+  async function cart(
+    country: CountryCode = 'LK',
+    sku = 'RICE-5KG',
+    quantity = 1,
+    extra: Partial<CheckoutRequest> = {},
+  ): Promise<CheckoutRequest> {
+    const product = await bySku(country, sku);
+    const areaCode = country === 'LK' ? 'colombo' : 'doha';
+    const area = (await catalog.areas(country)).areas.find(
+      (a) => a.code === areaCode,
+    )!;
+    return {
+      countryCode: country,
+      areaCode,
+      items: [{ productId: product.id, quantity }],
+      recipient: { name: 'Amma', phone: '+94771234567' },
+      addressLine: '12 Temple Road',
+      paymentMethod: 'cash_on_delivery',
+      expectedTotal: product.price * quantity + area.deliveryFee,
+      idempotencyKey: `key-${Math.random()}`,
+      ...extra,
+    };
+  }
+
+  const stockOf = async (country: CountryCode, sku: string) => {
+    const list = await catalog.stock(people.admin!);
+    const item = list.items.find(
+      (i) => i.countryCode === country && i.sku === sku,
+    )!;
+    return [item.available, item.reserved];
+  };
+
+  const toDispatch = async (id: string, ops = 'lk.ops') => {
+    for (const to of ['picking', 'packed', 'ready_for_dispatch'] as const) {
+      await orders.advance(people[ops]!, id, to);
+    }
+  };
+
+  describe('the destination decides', () => {
+    it('shows each market its own products, prices and currency', async () => {
+      const lk = (await catalog.products('LK')).products;
+      const qa = (await catalog.products('QA')).products;
+
+      expect(lk.map((p) => p.sku)).toContain('JAGGERY-500G');
+      expect(lk.map((p) => p.sku)).not.toContain('DATES-1KG');
+      expect(qa.map((p) => p.sku)).toContain('DATES-1KG');
+      expect(new Set(lk.map((p) => p.currency))).toEqual(new Set(['LKR']));
+      expect(new Set(qa.map((p) => p.currency))).toEqual(new Set(['QAR']));
+    });
+
+    it('refuses a product that the destination does not sell', async () => {
+      const dates = await bySku('QA', 'DATES-1KG');
+      const input = await cart('LK');
+
+      await expect(
+        orders.checkout(people.buyer!, {
+          ...input,
+          items: [{ productId: dates.id, quantity: 1 }],
+        }),
+      ).rejects.toMatchObject({ code: 'INVALID' });
+    });
+
+    it('refuses an area of the other country', async () => {
+      await expect(
+        orders.checkout(
+          people.buyer!,
+          await cart('LK', 'RICE-5KG', 1, { areaCode: 'doha' }),
+        ),
+      ).rejects.toMatchObject({ code: 'INVALID' });
+    });
+
+    it('hides a closed market', async () => {
+      await models.Market.updateOne(
+        { countryCode: 'QA' },
+        { isEnabled: false },
+      );
+
+      await expect(catalog.products('QA')).rejects.toMatchObject({
+        code: 'NOT_FOUND',
+      });
+    });
+  });
+
+  describe('checkout', () => {
+    it('prices on the server and keeps a snapshot', async () => {
+      const order = await orders.checkout(
+        people.buyer!,
+        await cart('LK', 'RICE-5KG', 2),
+      );
+      await models.MarketProduct.updateMany({}, { price: 1 });
+
+      expect(order.orderNumber).toMatch(/^LK-\d{4}-000001$/);
+      expect(order.totals).toEqual({
+        subtotal: 330_000,
+        deliveryFee: 35_000,
+        grandTotal: 365_000,
+      });
+      const [stored] = (await orders.mine(people.buyer!)).orders;
+      expect(stored?.totals.grandTotal).toBe(365_000);
+      expect(await stockOf('LK', 'RICE-5KG')).toEqual([38, 2]);
+    });
+
+    it('refuses a total that does not match', async () => {
+      await expect(
+        orders.checkout(
+          people.buyer!,
+          await cart('LK', 'RICE-5KG', 1, { expectedTotal: 1 }),
+        ),
+      ).rejects.toMatchObject({ code: 'CONFLICT' });
+    });
+
+    it('never sells the same unit twice', async () => {
+      const input = await cart('LK', 'COCONUT-1', 1);
+      const results = await Promise.allSettled(
+        Array.from({ length: 12 }, (_, i) =>
+          orders.checkout(people.buyer!, {
+            ...input,
+            idempotencyKey: `race-key-${i}`,
+          }),
+        ),
+      );
+
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(3);
+      expect(await stockOf('LK', 'COCONUT-1')).toEqual([0, 3]);
+      expect(await models.Order.countDocuments()).toBe(3);
+    });
+
+    it('creates one order from repeated requests', async () => {
+      const input = await cart('LK');
+      const results = await Promise.all(
+        Array.from({ length: 5 }, () => orders.checkout(people.buyer!, input)),
+      );
+
+      expect(new Set(results.map((o) => o.id)).size).toBe(1);
+      expect(await stockOf('LK', 'RICE-5KG')).toEqual([39, 1]);
+    });
+
+    it('changes nothing when one line cannot be reserved', async () => {
+      const input = await cart('LK');
+      const coconut = await bySku('LK', 'COCONUT-1');
+      const priced = await catalog.quote('LK', {
+        areaCode: 'colombo',
+        items: [...input.items, { productId: coconut.id, quantity: 3 }],
+      });
+      const price = catalog.price.bind(catalog);
+      // Stock disappears between pricing and reserving.
+      catalog.price = async (...args) => {
+        const result = await price(...args);
+        await models.MarketProduct.updateOne(
+          { countryCode: 'LK', productId: coconut.id },
+          { available: 0 },
+        );
+        return result;
+      };
+
+      await expect(
+        orders.checkout(people.buyer!, {
+          ...input,
+          items: [...input.items, { productId: coconut.id, quantity: 3 }],
+          expectedTotal: priced.totals.grandTotal,
+        }),
+      ).rejects.toMatchObject({ code: 'CONFLICT' });
+      expect(await models.Order.countDocuments()).toBe(0);
+      expect(await stockOf('LK', 'RICE-5KG')).toEqual([40, 0]);
+    });
+
+    it('refuses the test card when it is switched off', async () => {
+      const live = new OrderService(connection, models, catalog, {
+        allowTestPayments: false,
+      });
+
+      await expect(
+        live.checkout(
+          people.buyer!,
+          await cart('LK', 'RICE-5KG', 1, { paymentMethod: 'test_card' }),
+        ),
+      ).rejects.toMatchObject({ code: 'INVALID' });
+    });
+
+    it('lets a buyer cancel and returns the stock', async () => {
+      const order = await orders.checkout(
+        people.buyer!,
+        await cart('LK', 'RICE-5KG', 2, { paymentMethod: 'test_card' }),
+      );
+
+      const cancelled = await orders.cancelOwn(people.buyer!, order.id);
+
+      expect(cancelled.paymentStatus).toBe('refunded');
+      expect(await stockOf('LK', 'RICE-5KG')).toEqual([40, 0]);
+      await expect(
+        orders.cancelOwn(people.buyer!, order.id),
+      ).rejects.toMatchObject({ code: 'CONFLICT' });
+      await expect(
+        orders.cancelOwn(people['lk.ops']!, order.id),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    });
+  });
+
+  describe('country isolation', () => {
+    it('limits staff to their own country', async () => {
+      const order = await orders.checkout(people.buyer!, await cart('LK'));
+      const qa = people['qa.ops']!;
+
+      expect((await orders.staffList(qa)).orders).toEqual([]);
+      expect(
+        (await catalog.stock(qa)).items.every((i) => i.countryCode === 'QA'),
+      ).toBe(true);
+      await expect(
+        orders.advance(qa, order.id, 'picking'),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      const lkItem = (await catalog.stock(people['lk.ops']!)).items[0]!;
+      await expect(
+        catalog.updateStock(qa, lkItem.id, { price: 5 }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    });
+
+    it('gives customers and drivers no staff access', async () => {
+      for (const who of ['buyer', 'lk.driver']) {
+        await expect(orders.staffList(people[who]!)).rejects.toMatchObject({
+          code: 'FORBIDDEN',
+        });
+        await expect(catalog.stock(people[who]!)).rejects.toMatchObject({
+          code: 'FORBIDDEN',
+        });
+      }
+    });
+
+    it('never assigns a driver from the other country', async () => {
+      const order = await orders.checkout(people.buyer!, await cart('LK'));
+      await toDispatch(order.id);
+
+      await expect(
+        orders.assign(people.admin!, order.id, people['qa.driver']!.userId),
+      ).rejects.toMatchObject({ code: 'INVALID' });
+    });
+  });
+
+  describe('delivery', () => {
+    async function dispatched(extra: Partial<CheckoutRequest> = {}) {
+      const order = await orders.checkout(
+        people.buyer!,
+        await cart('LK', 'RICE-5KG', 1, extra),
+      );
+      await toDispatch(order.id);
+      await orders.assign(
+        people['lk.ops']!,
+        order.id,
+        people['lk.driver']!.userId,
+      );
+      await orders.startDelivery(people['lk.driver']!, order.id);
+      return order;
+    }
+
+    it('refuses skipped steps', async () => {
+      const order = await orders.checkout(people.buyer!, await cart('LK'));
+
+      await expect(
+        orders.advance(people['lk.ops']!, order.id, 'ready_for_dispatch'),
+      ).rejects.toMatchObject({ code: 'CONFLICT' });
+    });
+
+    it('needs the right code and the exact cash, once', async () => {
+      const order = await dispatched();
+      const driver = people['lk.driver']!;
+      const cashCollected = order.totals.grandTotal;
+      const wrong = order.deliveryCode === '000000' ? '000001' : '000000';
+
+      await expect(
+        orders.completeDelivery(driver, order.id, {
+          code: wrong,
+          cashCollected,
+        }),
+      ).rejects.toMatchObject({ code: 'INVALID' });
+      await expect(
+        orders.completeDelivery(driver, order.id, {
+          code: order.deliveryCode,
+          cashCollected: cashCollected - 1,
+        }),
+      ).rejects.toMatchObject({ code: 'INVALID' });
+
+      const done = await orders.completeDelivery(driver, order.id, {
+        code: order.deliveryCode,
+        cashCollected,
+      });
+      expect(done).toMatchObject({
+        status: 'delivered',
+        paymentStatus: 'paid',
+      });
+      expect(done).not.toHaveProperty('deliveryCode');
+      expect(await stockOf('LK', 'RICE-5KG')).toEqual([39, 0]);
+      await expect(
+        orders.completeDelivery(driver, order.id, {
+          code: order.deliveryCode,
+          cashCollected,
+        }),
+      ).rejects.toMatchObject({ code: 'CONFLICT' });
+    });
+
+    it('locks after too many wrong codes', async () => {
+      const order = await dispatched({ paymentMethod: 'test_card' });
+      const driver = people['lk.driver']!;
+      const wrong = order.deliveryCode === '000000' ? '000001' : '000000';
+      for (let i = 0; i < MAX_CODE_ATTEMPTS; i++) {
+        await orders
+          .completeDelivery(driver, order.id, { code: wrong })
+          .catch(() => {});
+      }
+
+      await expect(
+        orders.completeDelivery(driver, order.id, { code: order.deliveryCode }),
+      ).rejects.toMatchObject({ code: 'CONFLICT' });
+    });
+
+    it('shows a driver only their own jobs', async () => {
+      const order = await dispatched();
+
+      expect((await orders.jobs(people['qa.driver']!)).orders).toEqual([]);
+      await expect(
+        orders.startDelivery(people['qa.driver']!, order.id),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    });
+
+    it('returns a failed delivery to dispatch', async () => {
+      const order = await dispatched();
+      await orders.failDelivery(
+        people['lk.driver']!,
+        order.id,
+        'Nobody at home',
+      );
+
+      const again = await orders.redispatch(people['lk.ops']!, order.id);
+
+      expect(again.status).toBe('ready_for_dispatch');
+      expect(again.driver).toBeUndefined();
+      expect(await stockOf('LK', 'RICE-5KG')).toEqual([39, 1]);
+    });
+
+    it('keeps balances equal to the stock history', async () => {
+      const order = await dispatched();
+      await orders.completeDelivery(people['lk.driver']!, order.id, {
+        code: order.deliveryCode,
+        cashCollected: order.totals.grandTotal,
+      });
+
+      for (const item of await models.MarketProduct.find().lean()) {
+        const movements = await models.StockMovement.find({
+          productId: item.productId,
+          countryCode: item.countryCode,
+        }).lean();
+        expect([
+          movements.reduce((s, m) => s + m.availableChange, 0),
+          movements.reduce((s, m) => s + m.reservedChange, 0),
+        ]).toEqual([item.available, item.reserved]);
+      }
+    });
+  });
+});

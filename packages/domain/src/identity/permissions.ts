@@ -1,0 +1,71 @@
+import {
+  COUNTRY_CODES,
+  type CountryCode,
+  type Role,
+  type RoleAssignment,
+} from '@mst/contracts';
+import { DomainError } from '../errors.js';
+
+/** Written as module.resource.action. */
+export type Permission =
+  | 'orders.order.read'
+  | 'orders.order.fulfil'
+  | 'delivery.assignment.manage'
+  | 'delivery.job.perform'
+  | 'inventory.stock.read'
+  | 'inventory.stock.manage';
+
+const everythingButDriving: Permission[] = [
+  'orders.order.read',
+  'orders.order.fulfil',
+  'delivery.assignment.manage',
+  'inventory.stock.read',
+  'inventory.stock.manage',
+];
+
+export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
+  super_admin: everythingButDriving,
+  country_admin: everythingButDriving,
+  order_manager: ['orders.order.read', 'orders.order.fulfil'],
+  warehouse_staff: [
+    'orders.order.read',
+    'orders.order.fulfil',
+    'inventory.stock.read',
+  ],
+  delivery_manager: ['orders.order.read', 'delivery.assignment.manage'],
+  driver: ['delivery.job.perform'],
+};
+
+/**
+ * The countries in which these roles grant the permission. An empty list means
+ * not allowed. A role without a country counts only for a super admin.
+ */
+export function countriesFor(
+  roles: readonly RoleAssignment[],
+  permission: Permission,
+): CountryCode[] {
+  const countries = new Set<CountryCode>();
+  for (const { role, countryCode } of roles) {
+    if (!ROLE_PERMISSIONS[role].includes(permission)) continue;
+    if (countryCode) countries.add(countryCode);
+    else if (role === 'super_admin') {
+      for (const code of COUNTRY_CODES) countries.add(code);
+    }
+  }
+  return [...countries];
+}
+
+/**
+ * The countries a query must be limited to. Services build their database
+ * filters from this, so they cannot run without a permission check.
+ */
+export function requireScope(
+  roles: readonly RoleAssignment[],
+  permission: Permission,
+): CountryCode[] {
+  const countries = countriesFor(roles, permission);
+  if (countries.length === 0) {
+    throw new DomainError('FORBIDDEN', 'You are not allowed to do this.');
+  }
+  return countries;
+}

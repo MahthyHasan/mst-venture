@@ -6,11 +6,16 @@ describe('OpenAPI document', () => {
   const document = buildOpenApiDocument();
 
   it('describes every route under /api/v1', () => {
-    expect(Object.keys(document.paths).sort()).toEqual(
-      Object.values(apiRoutes)
-        .map((route) => `/api/v1${route.path}`)
-        .sort(),
+    // Several methods can share one path.
+    const paths = new Set(
+      Object.values(apiRoutes).map((route) => `/api/v1${route.path}`),
     );
+    expect(Object.keys(document.paths).sort()).toEqual([...paths].sort());
+    for (const [operationId, route] of Object.entries(apiRoutes)) {
+      expect(document.paths[`/api/v1${route.path}`]).toMatchObject({
+        [route.method]: { operationId },
+      });
+    }
   });
 
   it('includes response fields taken from the schemas', () => {
