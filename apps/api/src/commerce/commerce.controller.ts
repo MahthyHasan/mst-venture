@@ -2,13 +2,11 @@ import {
   advanceRequestSchema,
   assignRequestSchema,
   checkoutRequestSchema,
-  completeDeliveryRequestSchema,
   countryCodeSchema,
   createProductRequestSchema,
   updateProductRequestSchema,
   type CreateProductRequest,
   type UpdateProductRequest,
-  failDeliveryRequestSchema,
   quoteRequestSchema,
   stockUpdateRequestSchema,
   type AdvanceRequest,
@@ -18,10 +16,8 @@ import {
   type BuyerOrder,
   type BuyerOrderList,
   type CheckoutRequest,
-  type CompleteDeliveryRequest,
   type CountryCode,
   type DriverList,
-  type FailDeliveryRequest,
   type Order,
   type OrderList,
   type ProductList,
@@ -243,46 +239,5 @@ export class StaffController {
     @Body({ schema: stockUpdateRequestSchema }) body: StockUpdateRequest,
   ): Promise<StockItem> {
     return this.catalog.updateStock(principal, itemId, body);
-  }
-}
-
-/** A driver's own deliveries. */
-@Controller('driver/jobs')
-export class DriverController {
-  constructor(private readonly orders: OrderService) {}
-
-  @Get()
-  jobs(@CurrentPrincipal() principal: Principal): Promise<OrderList> {
-    return this.orders.jobs(principal);
-  }
-
-  @Post(':id/start')
-  @HttpCode(200)
-  start(
-    @CurrentPrincipal() principal: Principal,
-    @Param('id', { schema: id }) orderId: string,
-  ): Promise<Order> {
-    return this.orders.startDelivery(principal, orderId);
-  }
-
-  @Post(':id/complete')
-  @HttpCode(200)
-  complete(
-    @CurrentPrincipal() principal: Principal,
-    @Param('id', { schema: id }) orderId: string,
-    @Body({ schema: completeDeliveryRequestSchema })
-    body: CompleteDeliveryRequest,
-  ): Promise<Order> {
-    return this.orders.completeDelivery(principal, orderId, body);
-  }
-
-  @Post(':id/fail')
-  @HttpCode(200)
-  fail(
-    @CurrentPrincipal() principal: Principal,
-    @Param('id', { schema: id }) orderId: string,
-    @Body({ schema: failDeliveryRequestSchema }) body: FailDeliveryRequest,
-  ): Promise<Order> {
-    return this.orders.failDelivery(principal, orderId, body.reason);
   }
 }

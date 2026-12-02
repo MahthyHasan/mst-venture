@@ -599,6 +599,8 @@ describe('from a paid order to a packed parcel', () => {
 
       await orders.advance(admin(), order.id, 'ready_for_dispatch');
       await orders.assign(admin(), order.id, people['lk.driver']!.userId);
+      await orders.delivery.accept(people['lk.driver']!, order.id);
+      await orders.delivery.pickup(people['lk.driver']!, order.id);
       await orders.startDelivery(people['lk.driver']!, order.id);
       const code = stored.deliveryCode;
       await expect(
@@ -886,6 +888,8 @@ describe('from a paid order to a packed parcel', () => {
       // Delivery uses up the replacement's stock too.
       await orders.advance(admin(), order.id, 'ready_for_dispatch');
       await orders.assign(admin(), order.id, people['lk.driver']!.userId);
+      await orders.delivery.accept(people['lk.driver']!, order.id);
+      await orders.delivery.pickup(people['lk.driver']!, order.id);
       await orders.startDelivery(people['lk.driver']!, order.id);
       await orders.completeDelivery(people['lk.driver']!, order.id, {
         code: stored.deliveryCode,
@@ -1186,6 +1190,8 @@ describe('from a paid order to a packed parcel', () => {
       expect(await books()).toEqual([]);
 
       await orders.assign(admin(), id, people['lk.driver']!.userId);
+      await orders.delivery.accept(people['lk.driver']!, id);
+      await orders.delivery.pickup(people['lk.driver']!, id);
       await orders.startDelivery(people['lk.driver']!, id);
       await orders.completeDelivery(people['lk.driver']!, id, {
         code: stored.deliveryCode,

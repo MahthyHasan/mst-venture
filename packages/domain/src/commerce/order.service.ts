@@ -8,6 +8,7 @@ import type {
   CheckoutRequest,
   CompleteDeliveryRequest,
   CountryCode,
+  FailDeliveryRequest,
   DriverList,
   Order,
   OrderList,
@@ -20,7 +21,8 @@ import type { ClientSession, Connection } from 'mongoose';
 import { DomainError } from '../errors.js';
 import { inTransaction } from '../transaction.js';
 import type { AuditService } from '../audit/audit.service.js';
-import { countriesFor, requireScope } from '../identity/permissions.js';
+import { requireScope } from '../identity/permissions.js';
+import { DeliveryService } from '../delivery/delivery.service.js';
 import { FulfilmentService } from '../fulfilment/fulfilment.service.js';
 import { ZoneService } from '../geo/zone.service.js';
 import { StockService } from '../inventory/stock.service.js';
@@ -35,8 +37,9 @@ import {
 import { ProviderRegistry } from '../payments/provider.js';
 import { addEvent } from '../inventory/outbox.service.js';
 import { ScopedRepository, scopeFor } from '../scope/scoped-repository.js';
-import { toRoles, type Principal } from '../identity/session.service.js';
+import type { Principal } from '../identity/session.service.js';
 import type { CatalogService } from './catalog.service.js';
+import { toOrder, type OrderDocument } from './order-view.js';
 
 type OrderModels = Pick<
   Models,
@@ -60,6 +63,13 @@ type OrderModels = Pick<
   | 'Product'
   | 'StockBatch'
   | 'TaxRate'
+  | 'Vehicle'
+  | 'DriverProfile'
+  | 'Shift'
+  | 'DriverLocation'
+  | 'DriverAction'
+  | 'PushSubscription'
+  | 'CashHandover'
 >;
 
 /** The only changes of status that are allowed. */
@@ -70,78 +80,17 @@ export const TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
   packed: ['ready_for_dispatch', 'cancelled'],
   ready_for_dispatch: ['out_for_delivery'],
   out_for_delivery: ['delivered', 'delivery_failed'],
-  delivery_failed: ['ready_for_dispatch'],
+  delivery_failed: ['ready_for_dispatch', 'returned'],
+  returned: [],
   delivered: [],
   cancelled: [],
 };
 
 export const MAX_CODE_ATTEMPTS = 5;
 
-type OrderDocument = NonNullable<
-  Awaited<ReturnType<OrderModels['Order']['findOne']>>
->;
-
 const notFound = () => new DomainError('NOT_FOUND', 'Order not found.');
 const changedElsewhere = () =>
   new DomainError('CONFLICT', 'This order has just changed. Reload it.');
-
-function toOrder(record: OrderDocument): Order {
-  const o = record.toObject();
-  return {
-    id: record._id.toString(),
-    orderNumber: o.orderNumber,
-    countryCode: o.countryCode as CountryCode,
-    currency: o.currency as Order['currency'],
-    timeZone: o.timeZone,
-    status: o.status as OrderStatus,
-    paymentMethod: o.paymentMethod as Order['paymentMethod'],
-    paymentStatus: o.paymentStatus as Order['paymentStatus'],
-    refundStatus: (o.refundStatus ?? 'none') as Order['refundStatus'],
-    refundedAmount: o.refundedAmount ?? 0,
-    ...(o.deliverySlot?.date && {
-      slot: {
-        date: o.deliverySlot.date,
-        label: o.deliverySlot.label ?? '',
-        start: o.deliverySlot.start ?? '',
-        end: o.deliverySlot.end ?? '',
-        startsAt: o.deliverySlot.startsAt!.toISOString(),
-      },
-    }),
-    recipient: {
-      name: o.recipient!.name,
-      phone: o.recipient!.phone,
-      instructions: o.recipient!.instructions ?? undefined,
-    },
-    address: { line: o.address!.line, areaName: o.address!.areaName },
-    lines: o.lines.map((line) => ({
-      productId: line.productId.toString(),
-      sku: line.sku,
-      name: line.name,
-      unit: line.unit,
-      unitPrice: line.unitPrice,
-      quantity: line.quantity,
-      lineTotal: line.lineTotal,
-      tax: line.tax ?? 0,
-    })),
-    totals: {
-      subtotal: o.totals!.subtotal,
-      deliveryFee: o.totals!.deliveryFee,
-      discount: o.totals!.discount ?? 0,
-      tax: o.totals!.tax ?? 0,
-      grandTotal: o.totals!.grandTotal,
-    },
-    couponCode: o.couponCode ?? undefined,
-    history: o.history.map((event) => ({
-      status: event.status as OrderStatus,
-      at: event.at.toISOString(),
-      note: event.note ?? undefined,
-    })),
-    driver: o.driverUserId
-      ? { id: o.driverUserId.toString(), name: o.driverName ?? '' }
-      : undefined,
-    createdAt: o.createdAt.toISOString(),
-  };
-}
 
 const toBuyerOrder = (
   record: OrderDocument,
@@ -159,6 +108,7 @@ export interface OrderOptions {
   /** Card providers per country. Without one, card payment is not offered. */
   providers?: ProviderRegistry;
   payments?: Partial<Omit<PaymentSettings, 'allowTestPayments'>>;
+  delivery?: { trackingSecret?: string; locationRetentionDays?: number };
 }
 
 export class OrderService {
@@ -169,6 +119,8 @@ export class OrderService {
   readonly payments: PaymentService;
   /** Picking, replacements and packing. */
   readonly fulfilment: FulfilmentService;
+  /** Drivers, dispatch, delivery, proof, cash and returns. */
+  readonly delivery: DeliveryService;
 
   constructor(
     private readonly connection: Connection,
@@ -197,6 +149,22 @@ export class OrderService {
       models,
       this.payments,
       audit,
+      now,
+    );
+    this.delivery = new DeliveryService(
+      connection,
+      models,
+      audit,
+      (order, to, principal, changes, note) =>
+        this.move(order, to, principal, changes, note),
+      this.payments,
+      this.zones,
+      {
+        trackingSecret:
+          options.delivery?.trackingSecret ?? 'dev-only-tracking-secret-0000',
+        webUrl: options.payments?.webUrl ?? 'http://localhost:3000',
+        locationRetentionDays: options.delivery?.locationRetentionDays ?? 7,
+      },
       now,
     );
   }
@@ -645,170 +613,43 @@ export class OrderService {
     return toOrder((await this.models.Order.findById(moved._id)) ?? moved);
   }
 
-  async drivers(principal: Principal): Promise<DriverList> {
-    const scope = requireScope(principal.roles, 'delivery.assignment.manage');
-    const users = await this.models.User.find({
-      status: 'active',
-      roles: {
-        $elemMatch: { role: 'driver', countryCode: { $in: scope } },
-      },
-    })
-      .sort({ name: 1 })
-      .lean();
-    return {
-      drivers: users.flatMap((user) =>
-        countriesFor(toRoles(user.roles), 'delivery.job.perform')
-          .filter((country) => scope.includes(country))
-          .map((countryCode) => ({
-            id: user._id.toString(),
-            name: user.name,
-            countryCode,
-          })),
-      ),
-    };
+  /** Drivers who can be given a job now, in the countries the caller manages. */
+  drivers(principal: Principal): Promise<DriverList> {
+    return this.delivery.assignableDrivers(principal);
   }
 
-  async assign(
-    principal: Principal,
-    id: string,
-    driverId: string,
-  ): Promise<Order> {
-    const order = await this.scopedOrder(
-      principal,
-      'delivery.assignment.manage',
-      id,
-    );
-    if (order.status !== 'ready_for_dispatch') {
-      throw new DomainError(
-        'CONFLICT',
-        'Only orders ready for dispatch can be assigned.',
-      );
-    }
-    const driver = await this.models.User.findOne({
-      _id: driverId,
-      status: 'active',
-      roles: {
-        $elemMatch: { role: 'driver', countryCode: order.countryCode },
-      },
-    });
-    if (!driver) {
-      throw new DomainError(
-        'INVALID',
-        'Choose an active driver in the same country as the order.',
-      );
-    }
-    const updated = await inTransaction(this.connection, async (session) => {
-      const result = await this.models.Order.findOneAndUpdate(
-        { _id: order._id, status: 'ready_for_dispatch' },
-        { $set: { driverUserId: driver._id, driverName: driver.name } },
-        { session, returnDocument: 'after' },
-      );
-      if (!result) throw changedElsewhere();
-      await this.audit.record(
-        {
-          organizationId: String(order.organizationId),
-          countryCode: order.countryCode as CountryCode,
-          actorUserId: principal.userId,
-          action: 'order.driver_assigned',
-          targetType: 'order',
-          targetId: String(order._id),
-          summary: `${order.orderNumber}: assigned to ${driver.name}`,
-          before: { driver: order.driverName ?? null },
-          after: { driver: driver.name },
-        },
-        session,
-      );
-      return result;
-    });
-    return toOrder(updated);
+  assign(principal: Principal, id: string, driverId: string): Promise<Order> {
+    return this.delivery.assign(principal, id, driverId);
   }
 
   /** A driver's open jobs. The delivery code is never included. */
-  async jobs(principal: Principal): Promise<OrderList> {
-    const scope = requireScope(principal.roles, 'delivery.job.perform');
-    const orders = await this.models.Order.find({
-      driverUserId: principal.userId,
-      countryCode: { $in: scope },
-      status: { $in: ['ready_for_dispatch', 'out_for_delivery'] },
-    }).sort({ createdAt: 1 });
-    return { orders: orders.map(toOrder) };
+  jobs(principal: Principal): Promise<OrderList> {
+    return this.delivery.jobs(principal);
   }
 
-  async startDelivery(principal: Principal, id: string): Promise<Order> {
-    const order = await this.job(principal, id);
-    return toOrder(await this.move(order, 'out_for_delivery', principal));
+  startDelivery(principal: Principal, id: string): Promise<Order> {
+    return this.delivery.start(principal, id);
   }
 
-  async completeDelivery(
+  completeDelivery(
     principal: Principal,
     id: string,
     input: CompleteDeliveryRequest,
   ): Promise<Order> {
-    const order = await this.job(principal, id);
-    this.assertTransition(order, 'delivered');
-
-    if (order.failedCodeAttempts >= MAX_CODE_ATTEMPTS) {
-      throw new DomainError(
-        'CONFLICT',
-        'Too many wrong codes. Contact your delivery manager.',
-      );
-    }
-    if (input.code !== order.deliveryCode) {
-      await this.models.Order.updateOne(
-        { _id: order._id },
-        { $inc: { failedCodeAttempts: 1 } },
-      );
-      await this.audit.record({
-        organizationId: String(order.organizationId),
-        countryCode: order.countryCode as CountryCode,
-        actorUserId: principal.userId,
-        action: 'order.delivery_code_failed',
-        targetType: 'order',
-        targetId: String(order._id),
-        summary: `${order.orderNumber}: wrong delivery code (attempt ${order.failedCodeAttempts + 1})`,
-      });
-      throw new DomainError('INVALID', 'The delivery code is not correct.');
-    }
-
-    const cash = order.paymentMethod === 'cash_on_delivery';
-    if (cash && input.cashCollected !== order.totals!.grandTotal) {
-      throw new DomainError(
-        'INVALID',
-        'The cash received must equal the order total.',
-      );
-    }
-
-    return toOrder(
-      await this.move(
-        order,
-        'delivered',
-        principal,
-        cash
-          ? { paymentStatus: 'paid', cashCollected: input.cashCollected }
-          : {},
-      ),
-    );
+    return this.delivery.complete(principal, id, input);
   }
 
-  async failDelivery(
+  failDelivery(
     principal: Principal,
     id: string,
-    reason: string,
+    reason: string | Pick<FailDeliveryRequest, 'code' | 'reason'>,
   ): Promise<Order> {
-    const order = await this.job(principal, id);
-    return toOrder(
-      await this.move(order, 'delivery_failed', principal, {}, reason),
-    );
+    return this.delivery.fail(principal, id, reason);
   }
 
-  /** Returns a failed delivery to the dispatch queue. */
-  async redispatch(principal: Principal, id: string): Promise<Order> {
-    const order = await this.scopedOrder(
-      principal,
-      'delivery.assignment.manage',
-      id,
-    );
-    return toOrder(await this.move(order, 'ready_for_dispatch', principal));
+  /** Sends a failed delivery out again with the slot it had. */
+  redispatch(principal: Principal, id: string): Promise<Order> {
+    return this.delivery.reschedule(principal, id);
   }
 
   // ---- Used by the payment flow ---------------------------------------------
@@ -1000,7 +841,18 @@ export class OrderService {
             ...changes,
           },
           ...(to === 'ready_for_dispatch' && {
-            $unset: { driverUserId: 1, driverName: 1 },
+            // A returned parcel goes to dispatch without a driver, to be given again.
+            $unset: {
+              driverUserId: 1,
+              driverName: 1,
+              'delivery.stage': 1,
+              'delivery.assignedAt': 1,
+              'delivery.acceptedAt': 1,
+              'delivery.pickedUpAt': 1,
+              'delivery.startedAt': 1,
+              'delivery.fallback': 1,
+              'delivery.failure': 1,
+            },
           }),
           $push: {
             history: {

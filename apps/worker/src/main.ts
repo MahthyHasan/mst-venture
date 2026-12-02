@@ -10,13 +10,16 @@ import {
   AuditService,
   CatalogService,
   createProviderRegistry,
+  DriverAlerts,
   InventoryJobs,
+  NoPush,
   OrderNotifications,
   OrderService,
   OutboxDispatcher,
   PaymentFlow,
   PaymentJobs,
   StockService,
+  VapidPush,
 } from '@mst/domain';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -54,12 +57,30 @@ const outbox = new OutboxDispatcher(models)
 
 // Messages to buyers. Until an email and SMS provider exists (needs accounts),
 // they are only noted in the log.
-const notifications = new OrderNotifications(
-  models,
-  new ConsoleMessageSender(),
-);
+const sender = new ConsoleMessageSender();
+const notifications = new OrderNotifications(models, sender, {
+  secret: env.TRACKING_SECRET,
+  webUrl: env.WEB_PUBLIC_URL,
+});
 for (const type of OrderNotifications.EVENTS) {
   outbox.on(type, (event) => notifications.handle(type, event));
+}
+
+// A new delivery for a driver: an alert to their phone, or an SMS when that
+// is not possible.
+const driverAlerts = new DriverAlerts(
+  models,
+  env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY
+    ? new VapidPush(
+        env.VAPID_PUBLIC_KEY,
+        env.VAPID_PRIVATE_KEY,
+        env.VAPID_SUBJECT,
+      )
+    : new NoPush(),
+  sender,
+);
+for (const type of DriverAlerts.EVENTS) {
+  outbox.on(type, (event) => driverAlerts.handle(event));
 }
 
 const audit = new AuditService(models);
@@ -75,6 +96,10 @@ const orders = new OrderService(
       webUrl: env.WEB_PUBLIC_URL,
     }),
     payments: { webUrl: env.WEB_PUBLIC_URL },
+    delivery: {
+      trackingSecret: env.TRACKING_SECRET,
+      locationRetentionDays: env.LOCATION_RETENTION_DAYS,
+    },
   },
 );
 const payments = new PaymentJobs(
@@ -95,7 +120,13 @@ const jobs = {
     };
   },
   everyFiveMinutes: () => inventory.everyFiveMinutes(),
-  hourly: () => payments.hourly(),
+  async hourly() {
+    return {
+      ...(await payments.hourly()),
+      locationsPurged: await orders.delivery.purgeLocations(),
+      actionsPurged: await orders.delivery.purgeActions(),
+    };
+  },
 };
 
 const app = await NestFactory.createApplicationContext(

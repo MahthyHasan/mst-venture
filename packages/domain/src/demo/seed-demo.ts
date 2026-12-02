@@ -47,6 +47,46 @@ export const DEMO_ACCOUNTS: {
     name: 'Imran (Driver, Qatar)',
     roles: [{ role: 'driver', countryCode: 'QA' }],
   },
+  {
+    email: 'lk.driver2@demo.test',
+    name: 'Dilani (Driver, Sri Lanka, off duty)',
+    roles: [{ role: 'driver', countryCode: 'LK' }],
+  },
+];
+
+/** Vehicles, driver details and shifts for the demonstration drivers. */
+const DEMO_DRIVERS: {
+  email: string;
+  countryCode: CountryCode;
+  phone: string;
+  plate: string;
+  kind: 'bike' | 'car' | 'van';
+  /** `running`: on a shift now. `planned`: a shift that starts now, for the driver to start. */
+  shift?: 'running' | 'planned';
+}[] = [
+  {
+    email: 'lk.driver@demo.test',
+    countryCode: 'LK',
+    phone: '+94771110001',
+    plate: 'WP BIK-1234',
+    kind: 'bike',
+    shift: 'running',
+  },
+  {
+    email: 'qa.driver@demo.test',
+    countryCode: 'QA',
+    phone: '+97455110001',
+    plate: '123456',
+    kind: 'car',
+    shift: 'planned',
+  },
+  {
+    email: 'lk.driver2@demo.test',
+    countryCode: 'LK',
+    phone: '+94771110002',
+    plate: 'WP VAN-5678',
+    kind: 'van',
+  },
 ];
 
 // Delivery fees in minor units (cents).
@@ -266,6 +306,38 @@ export async function seedDemo(
       })),
       { ordered: true },
     );
+
+    const at = Date.now();
+    for (const driver of DEMO_DRIVERS) {
+      const user = await models.User.findOne({ email: driver.email }).lean();
+      const vehicle = await models.Vehicle.create({
+        organizationId,
+        countryCode: driver.countryCode,
+        plate: driver.plate,
+        kind: driver.kind,
+        status: 'active',
+      });
+      await models.DriverProfile.create({
+        organizationId,
+        countryCode: driver.countryCode,
+        userId: user!._id,
+        phone: driver.phone,
+        vehicleId: vehicle._id,
+        availability: 'available',
+      });
+      if (driver.shift) {
+        await models.Shift.create({
+          organizationId,
+          countryCode: driver.countryCode,
+          driverUserId: user!._id,
+          vehicleId: vehicle._id,
+          startsAt: new Date(at - 60 * 60_000),
+          endsAt: new Date(at + 15 * 3600_000),
+          status: driver.shift === 'running' ? 'active' : 'scheduled',
+          ...(driver.shift === 'running' && { startedAt: new Date(at) }),
+        });
+      }
+    }
 
     for (const [countryCode, areas] of Object.entries(AREAS)) {
       await models.DeliveryArea.create(

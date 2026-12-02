@@ -1,4 +1,8 @@
 import type { Models } from '@mst/db';
+import {
+  makeTrackingToken,
+  TRACKING_LINK_HOURS,
+} from '../delivery/tracking.js';
 import type { OutboxEventRecord } from '../inventory/outbox.service.js';
 
 /** Sends email and SMS. A real provider implements this (P5-15, needs accounts). */
@@ -82,11 +86,11 @@ export const TEMPLATES: Record<string, Record<Locale, Text>> = {
   out_for_delivery: {
     en: {
       subject: 'Order {orderNumber} is on its way',
-      body: 'Hello {name}, order {orderNumber} is out for delivery. Keep your delivery code ready.',
+      body: 'Hello {name}, order {orderNumber} is out for delivery. Keep your delivery code ready.{link}',
     },
     ar: {
       subject: 'الطلب {orderNumber} في الطريق إليك',
-      body: 'مرحباً {name}، الطلب {orderNumber} خرج للتوصيل. جهّز رمز التسليم.',
+      body: 'مرحباً {name}، الطلب {orderNumber} خرج للتوصيل. جهّز رمز التسليم.{link}',
     },
   },
   delivered: {
@@ -107,6 +111,16 @@ export const TEMPLATES: Record<string, Record<Locale, Text>> = {
     ar: {
       subject: 'تعذّر توصيل الطلب {orderNumber}',
       body: 'مرحباً {name}، تعذّر توصيل الطلب {orderNumber}. سنحاول مرة أخرى.',
+    },
+  },
+  delivery_returned: {
+    en: {
+      subject: 'Order {orderNumber} could not be delivered',
+      body: 'Hello {name}, we could not deliver order {orderNumber} and it is back with us. If you paid, the money will be returned to you.',
+    },
+    ar: {
+      subject: 'تعذّر توصيل الطلب {orderNumber}',
+      body: 'مرحباً {name}، تعذّر توصيل الطلب {orderNumber} وعاد إلينا. إذا كنت قد دفعت فسيُعاد المبلغ إليك.',
     },
   },
   order_cancelled: {
@@ -179,6 +193,8 @@ export function templateFor(type: string, payload: Record<string, unknown>) {
         return 'delivered';
       case 'delivery_failed':
         return 'delivery_failed';
+      case 'returned':
+        return 'delivery_returned';
       case 'cancelled':
         return 'order_cancelled';
       default:
@@ -201,6 +217,12 @@ export class OrderNotifications {
   constructor(
     private readonly models: NotifyModels,
     private readonly sender: MessageSender,
+    /** With these, the message that an order is on its way carries a tracking link. */
+    private readonly tracking?: {
+      secret: string;
+      webUrl: string;
+      now?: () => Date;
+    },
   ) {}
 
   /** The kinds of event this handles. */
@@ -236,7 +258,21 @@ export class OrderNotifications {
       ).lean();
       if (refund) amount = money(refund.amount, refund.currency);
     }
+    let link = '';
+    if (template === 'out_for_delivery' && this.tracking) {
+      const expires = new Date(
+        (this.tracking.now?.() ?? new Date()).getTime() +
+          TRACKING_LINK_HOURS * 3600_000,
+      );
+      const url = `${this.tracking.webUrl.replace(/\/+$/, '')}/track/${makeTrackingToken(
+        this.tracking.secret,
+        String(order._id),
+        expires,
+      )}`;
+      link = locale === 'ar' ? ` تابعه هنا: ${url}` : ` Follow it here: ${url}`;
+    }
     const values = {
+      link,
       name: user.name,
       orderNumber: order.orderNumber,
       total: money(order.totals!.grandTotal, order.currency),

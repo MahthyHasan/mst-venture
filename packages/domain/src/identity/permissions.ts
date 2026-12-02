@@ -11,6 +11,8 @@ export type Permission =
   | 'orders.order.read'
   | 'orders.order.fulfil'
   | 'delivery.assignment.manage'
+  | 'delivery.driver.manage'
+  | 'delivery.cash.manage'
   | 'delivery.job.perform'
   | 'inventory.stock.read'
   | 'inventory.stock.manage'
@@ -40,6 +42,8 @@ const everythingButDriving: Permission[] = [
   'orders.order.read',
   'orders.order.fulfil',
   'delivery.assignment.manage',
+  'delivery.driver.manage',
+  'delivery.cash.manage',
   'inventory.stock.read',
   'inventory.stock.manage',
   'inventory.adjust.request',
@@ -91,8 +95,14 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'inventory.adjust.request',
     'inventory.transfer.manage',
     'procurement.receive',
+    'delivery.cash.manage',
   ],
-  delivery_manager: ['orders.order.read', 'delivery.assignment.manage'],
+  delivery_manager: [
+    'orders.order.read',
+    'delivery.assignment.manage',
+    'delivery.driver.manage',
+    'delivery.cash.manage',
+  ],
   driver: ['delivery.job.perform'],
 };
 

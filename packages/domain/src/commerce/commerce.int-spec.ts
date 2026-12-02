@@ -354,6 +354,8 @@ describe('orders from destination to delivery', () => {
         order.id,
         people['lk.driver']!.userId,
       );
+      await orders.delivery.accept(people['lk.driver']!, order.id);
+      await orders.delivery.pickup(people['lk.driver']!, order.id);
       await orders.startDelivery(people['lk.driver']!, order.id);
       return order;
     }
@@ -513,6 +515,8 @@ describe('orders from destination to delivery', () => {
         order.id,
         people['lk.driver']!.userId,
       );
+      await orders.delivery.accept(people['lk.driver']!, order.id);
+      await orders.delivery.pickup(people['lk.driver']!, order.id);
       await orders.startDelivery(people['lk.driver']!, order.id);
       const wrong = order.deliveryCode === '000000' ? '000001' : '000000';
       await orders

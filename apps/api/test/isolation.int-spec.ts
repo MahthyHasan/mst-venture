@@ -352,6 +352,80 @@ describe('country and role isolation over HTTP', () => {
       ],
       ['post', `/api/v1/staff/coupons/${ANY}`, { isActive: false }],
       ['get', '/api/v1/driver/jobs', {}],
+      ['get', '/api/v1/staff/delivery/board', {}],
+      [
+        'post',
+        '/api/v1/staff/delivery/vehicles',
+        { countryCode: 'LK', plate: 'NOPE 1', kind: 'bike' },
+      ],
+      ['post', `/api/v1/staff/delivery/vehicles/${ANY}`, { status: 'retired' }],
+      [
+        'post',
+        `/api/v1/staff/delivery/drivers/${ANY}/profile`,
+        { countryCode: 'LK', phone: '+94771110000' },
+      ],
+      [
+        'post',
+        '/api/v1/staff/delivery/shifts',
+        {
+          driverUserId: ANY,
+          countryCode: 'LK',
+          startsAt: '2031-01-01T08:00:00.000Z',
+          endsAt: '2031-01-01T16:00:00.000Z',
+        },
+      ],
+      ['post', `/api/v1/staff/delivery/shifts/${ANY}/cancel`, {}],
+      ['post', `/api/v1/staff/delivery/shifts/${ANY}/end`, {}],
+      ['post', `/api/v1/staff/orders/${ANY}/unassign`, {}],
+      [
+        'post',
+        `/api/v1/staff/delivery/${ANY}/reschedule`,
+        { slot: { date: '2031-01-01', start: '09:00' } },
+      ],
+      ['post', `/api/v1/staff/delivery/${ANY}/return`, {}],
+      ['post', `/api/v1/staff/delivery/${ANY}/fallback`, { approve: true }],
+      ['get', '/api/v1/staff/delivery/returns', {}],
+      [
+        'post',
+        `/api/v1/staff/delivery/${ANY}/inspect`,
+        { lines: [{ productId: ANY, resellable: 1, discarded: 0 }] },
+      ],
+      ['get', `/api/v1/staff/delivery/${ANY}/photo`, {}],
+      ['get', '/api/v1/staff/delivery/cash', {}],
+      [
+        'post',
+        `/api/v1/staff/delivery/cash/${ANY}/receive`,
+        { receivedAmount: 0 },
+      ],
+      ['get', '/api/v1/driver/me', {}],
+      ['get', '/api/v1/driver/cash', {}],
+      ['get', '/api/v1/driver/push-key', {}],
+      ['post', '/api/v1/driver/shift/start', {}],
+      ['post', '/api/v1/driver/shift/end', {}],
+      ['post', '/api/v1/driver/availability', { available: false }],
+      ['post', '/api/v1/driver/consent', { location: true }],
+      ['post', `/api/v1/driver/jobs/${ANY}/accept`, {}],
+      ['post', `/api/v1/driver/jobs/${ANY}/pickup`, {}],
+      [
+        'post',
+        `/api/v1/driver/jobs/${ANY}/fallback`,
+        { reason: 'No code at the door' },
+      ],
+      [
+        'post',
+        `/api/v1/driver/jobs/${ANY}/location`,
+        {
+          points: [
+            { lat: 6.9, lng: 79.8, recordedAt: '2031-01-01T08:00:00.000Z' },
+          ],
+        },
+      ],
+      [
+        'post',
+        '/api/v1/driver/sync',
+        { actions: [{ clientId: 'abcdefgh', type: 'accept', orderId: ANY }] },
+      ],
+      ['post', '/api/v1/driver/cash/handover', { declaredAmount: 0 }],
     ];
 
     it.each(staffRoutes)(
@@ -486,7 +560,101 @@ describe('country and role isolation over HTTP', () => {
     });
   });
 
+  describe('Qatar staff and a Sri Lankan delivery', () => {
+    it('cannot dispatch, decide, return, inspect or count anything of Sri Lanka', async () => {
+      for (const [path, body] of [
+        [`orders/${lkOrderId}/unassign`, {}],
+        [
+          `delivery/${lkOrderId}/reschedule`,
+          { slot: { date: '2031-01-01', start: '09:00' } },
+        ],
+        [`delivery/${lkOrderId}/return`, {}],
+        [`delivery/${lkOrderId}/fallback`, { approve: true }],
+        [
+          `delivery/${lkOrderId}/inspect`,
+          { lines: [{ productId: qaProductId, resellable: 1, discarded: 0 }] },
+        ],
+        [`delivery/cash/${lkOrderId}/receive`, { receivedAmount: 0 }],
+        [
+          'delivery/vehicles',
+          { countryCode: 'LK', plate: 'QA-TRY 1', kind: 'bike' },
+        ],
+        [
+          'delivery/shifts',
+          {
+            driverUserId: lkDriverId,
+            countryCode: 'LK',
+            startsAt: '2031-01-01T08:00:00.000Z',
+            endsAt: '2031-01-01T16:00:00.000Z',
+          },
+        ],
+        [
+          `delivery/drivers/${lkDriverId}/profile`,
+          { countryCode: 'LK', phone: '+94771110000' },
+        ],
+      ] as const) {
+        const response = await http()
+          .post(`/api/v1/staff/${path}`)
+          .set(as('qa.ops'))
+          .send(body);
+        expect(REFUSED).toContain(response.status);
+      }
+      const board = await http()
+        .get('/api/v1/staff/delivery/board')
+        .set(as('qa.ops'))
+        .expect(200);
+      expect(
+        board.body.drivers.every(
+          (d: { countryCode: string }) => d.countryCode === 'QA',
+        ),
+      ).toBe(true);
+      expect(
+        board.body.vehicles.every(
+          (v: { countryCode: string }) => v.countryCode === 'QA',
+        ),
+      ).toBe(true);
+      const cash = await http()
+        .get('/api/v1/staff/delivery/cash')
+        .set(as('qa.ops'))
+        .expect(200);
+      expect(cash.body).toEqual({ outstanding: [], handovers: [] });
+    });
+  });
+
   describe('drivers', () => {
+    it('cannot work on another country’s delivery in any way', async () => {
+      for (const [action, body] of [
+        ['accept', {}],
+        ['pickup', {}],
+        ['fallback', { reason: 'No code at the door' }],
+        [
+          'location',
+          {
+            points: [
+              { lat: 25.3, lng: 51.5, recordedAt: '2031-01-01T08:00:00.000Z' },
+            ],
+          },
+        ],
+      ] as const) {
+        const response = await http()
+          .post(`/api/v1/driver/jobs/${qaOrderId}/${action}`)
+          .set(as('lk.driver'))
+          .send(body);
+        expect(REFUSED).toContain(response.status);
+      }
+      // A sync request for it is answered as refused, never as done.
+      const sync = await http()
+        .post('/api/v1/driver/sync')
+        .set(as('lk.driver'))
+        .send({
+          actions: [
+            { clientId: 'iso-sync-0001', type: 'accept', orderId: qaOrderId },
+          ],
+        })
+        .expect(200);
+      expect(sync.body.results[0].outcome).toBe('rejected');
+    });
+
     it('cannot read or work on staff routes', async () => {
       for (const path of ['orders', 'stock', 'drivers', 'audit']) {
         await http()

@@ -913,6 +913,8 @@ describe('checkout, payments and refunds', () => {
       await orders.advance(ops, order.id, 'ready_for_dispatch');
       const driver = people['lk.driver']!;
       await orders.assign(people['lk.ops']!, order.id, driver.userId);
+      await orders.delivery.accept(driver, order.id);
+      await orders.delivery.pickup(driver, order.id);
       await orders.startDelivery(driver, order.id);
       const row = await orderRow(order);
       await orders.completeDelivery(driver, order.id, {

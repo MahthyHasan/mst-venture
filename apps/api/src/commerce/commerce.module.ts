@@ -4,6 +4,8 @@ import {
   CatalogService,
   ContextService,
   createProviderRegistry,
+  NoPush,
+  VapidPush,
   PaymentFlow,
   ImportService,
   OrderService,
@@ -14,11 +16,17 @@ import { DynamicModule, Module } from '@nestjs/common';
 import { getConnectionToken } from '@nestjs/mongoose';
 import type { Connection } from 'mongoose';
 import {
-  DriverController,
   OrdersController,
   ShopController,
   StaffController,
 } from './commerce.controller.js';
+import {
+  DeliveryStaffController,
+  DriverController,
+  OrderTrackingController,
+  PUSH_SENDER,
+  TrackingController,
+} from './delivery.controller.js';
 import {
   FulfilmentController,
   SubstitutionController,
@@ -48,6 +56,10 @@ export class CommerceModule {
     cardProviders: { LK: 'none' | 'mock'; QA: 'none' | 'mock' };
     webhookSecret: string;
     webUrl: string;
+    trackingSecret: string;
+    locationRetentionDays: number;
+    /** Keys for alerts to drivers' phones; without them alerts go by SMS. */
+    vapid?: { publicKey: string; privateKey: string; subject: string };
   }): DynamicModule {
     return {
       module: CommerceModule,
@@ -64,10 +76,24 @@ export class CommerceModule {
         OrderPaymentController,
         FulfilmentController,
         SubstitutionController,
+        DeliveryStaffController,
+        OrderTrackingController,
+        TrackingController,
         PaymentWebhookController,
         StaffPaymentsController,
       ],
       providers: [
+        {
+          provide: PUSH_SENDER,
+          useFactory: () =>
+            options.vapid
+              ? new VapidPush(
+                  options.vapid.publicKey,
+                  options.vapid.privateKey,
+                  options.vapid.subject,
+                )
+              : new NoPush(),
+        },
         {
           provide: CatalogService,
           inject: [getConnectionToken(), AuditService],
@@ -123,6 +149,10 @@ export class CommerceModule {
                   },
                 ),
                 payments: { webUrl: options.webUrl },
+                delivery: {
+                  trackingSecret: options.trackingSecret,
+                  locationRetentionDays: options.locationRetentionDays,
+                },
               },
             ),
         },

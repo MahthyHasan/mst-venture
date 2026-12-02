@@ -51,6 +51,16 @@ export class AppModule {
           cardProviders: paymentProviders(env),
           webhookSecret: env.PAYMENT_WEBHOOK_SECRET,
           webUrl: env.WEB_PUBLIC_URL,
+          trackingSecret: env.TRACKING_SECRET,
+          locationRetentionDays: env.LOCATION_RETENTION_DAYS,
+          ...(env.VAPID_PUBLIC_KEY &&
+            env.VAPID_PRIVATE_KEY && {
+              vapid: {
+                publicKey: env.VAPID_PUBLIC_KEY,
+                privateKey: env.VAPID_PRIVATE_KEY,
+                subject: env.VAPID_SUBJECT,
+              },
+            }),
         }),
       ],
     };
