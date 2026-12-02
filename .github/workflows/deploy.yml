@@ -1,0 +1,41 @@
+name: Deploy to the demonstration server
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to EC2
+    # Only after CI passed for a push to this repository's main (never for a
+    # pull request from a fork), or when started by hand. Does nothing until the
+    # EC2_HOST variable is set.
+    if: >
+      vars.EC2_HOST != '' &&
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' ||
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Run the deploy script on the server
+        env:
+          HOST: ${{ vars.EC2_HOST }}
+          KNOWN_HOSTS: ${{ vars.EC2_KNOWN_HOSTS }}
+          KEY: ${{ secrets.EC2_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # The server allows this key to run only the deploy script.
+          ssh -i ~/.ssh/deploy -o ServerAliveInterval=20 -o ConnectTimeout=30 "ec2-user@$HOST"
