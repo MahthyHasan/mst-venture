@@ -210,6 +210,72 @@ export const orderSchema = new Schema(
     deliveryCode: { type: String, required: true },
     failedCodeAttempts: { type: Number, required: true, default: 0 },
     cashCollected: { type: Number, min: 0 },
+    /** Where the delivery stands, beyond the order's status. */
+    delivery: {
+      stage: {
+        type: String,
+        enum: ['assigned', 'accepted', 'picked_up'] as const,
+      },
+      assignedAt: { type: Date },
+      acceptedAt: { type: Date },
+      pickedUpAt: { type: Date },
+      startedAt: { type: Date },
+      /** How many times a delivery was tried and failed. */
+      failedAttempts: { type: Number, min: 0, default: 0 },
+      failure: {
+        code: { type: String },
+        note: { type: String },
+        at: { type: Date },
+      },
+      /** Delivery without the recipient's code, allowed by a manager. */
+      fallback: {
+        status: {
+          type: String,
+          enum: ['requested', 'approved', 'declined'] as const,
+        },
+        reason: { type: String },
+        requestedAt: { type: Date },
+        decidedByUserId: { type: Schema.Types.ObjectId },
+        decidedAt: { type: Date },
+        note: { type: String },
+      },
+      proof: {
+        method: { type: String, enum: ['code', 'fallback'] as const },
+        photoPath: { type: String },
+        completedAt: { type: Date },
+        lat: { type: Number },
+        lng: { type: Number },
+      },
+      /** The parcel came back and its goods are checked into stock. */
+      returnInspection: {
+        status: { type: String, enum: ['pending', 'done'] as const },
+        inspectedByUserId: { type: Schema.Types.ObjectId },
+        inspectedAt: { type: Date },
+        lines: {
+          type: [
+            new Schema(
+              {
+                productId: { type: Schema.Types.ObjectId, required: true },
+                resellable: { type: Number, required: true, min: 0 },
+                discarded: { type: Number, required: true, min: 0 },
+                note: { type: String },
+              },
+              { _id: false, strict: 'throw' },
+            ),
+          ],
+          default: undefined,
+        },
+      },
+    },
+    /** Cash collected at the door: with the driver until the warehouse counts it. */
+    cash: {
+      status: {
+        type: String,
+        enum: ['with_driver', 'handed_over', 'reconciled', 'flagged'] as const,
+      },
+      collectedAt: { type: Date },
+      handoverId: { type: Schema.Types.ObjectId },
+    },
   },
   baseSchemaOptions,
 );

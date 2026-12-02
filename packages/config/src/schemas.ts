@@ -41,6 +41,17 @@ export const workerEnvSchema = z.object({
     .default('dev-only-webhook-secret-0000'),
   /** The public address of the website, where buyers return after paying. */
   WEB_PUBLIC_URL: z.url().default('http://localhost:3000'),
+  /** Signs the links recipients use to follow a delivery. */
+  TRACKING_SECRET: z
+    .string()
+    .min(16, 'must be at least 16 characters')
+    .default('dev-only-tracking-secret-0000'),
+  /** How long where a driver was during a delivery is kept. */
+  LOCATION_RETENTION_DAYS: z.coerce.number().int().min(1).max(90).default(7),
+  /** Keys for alerts to drivers' phones (see docs/CREDENTIALS.md). Empty: alerts go by SMS. */
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  VAPID_SUBJECT: z.string().default('mailto:ops@mstventure.invalid'),
 });
 
 export const apiEnvSchema = workerEnvSchema
@@ -93,6 +104,15 @@ export const apiEnvSchema = workerEnvSchema
     {
       path: ['PAYMENT_PROVIDER_LK'],
       message: 'the stand-in payment provider cannot be used in production',
+    },
+  )
+  .refine(
+    (env) =>
+      env.NODE_ENV !== 'production' ||
+      !env.TRACKING_SECRET.startsWith('dev-only'),
+    {
+      path: ['TRACKING_SECRET'],
+      message: 'the development default cannot be used in production',
     },
   )
   .refine(

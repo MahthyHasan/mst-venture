@@ -11,6 +11,7 @@ export * from './inventory.js';
 export * from './storefront.js';
 export * from './payments.js';
 export * from './fulfilment.js';
+export * from './delivery.js';
 export * from './markets.js';
 export * from './openapi.js';
 export * from './roles.js';

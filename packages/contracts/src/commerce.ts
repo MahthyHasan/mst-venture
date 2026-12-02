@@ -17,6 +17,8 @@ export const ORDER_STATUSES = [
   'ready_for_dispatch',
   'out_for_delivery',
   'delivery_failed',
+  /** A failed delivery whose parcel came back to the warehouse. */
+  'returned',
   'delivered',
   'cancelled',
 ] as const;
@@ -220,6 +222,34 @@ export const orderSchema = z.object({
     }),
   ),
   driver: z.object({ id, name: z.string() }).optional(),
+  /** How the delivery stands. Present once a driver is involved. */
+  delivery: z
+    .object({
+      stage: z.enum(['assigned', 'accepted', 'picked_up']).optional(),
+      failedAttempts: z.int().default(0),
+      failure: z
+        .object({
+          code: z.string(),
+          note: z.string().optional(),
+          at: z.iso.datetime(),
+        })
+        .optional(),
+      fallback: z
+        .object({
+          status: z.enum(['requested', 'approved', 'declined']),
+          reason: z.string(),
+          note: z.string().optional(),
+        })
+        .optional(),
+      returnStatus: z.enum(['pending', 'done']).optional(),
+      cashStatus: z
+        .enum(['with_driver', 'handed_over', 'reconciled', 'flagged'])
+        .optional(),
+      lastLocation: z
+        .object({ lat: z.number(), lng: z.number(), at: z.iso.datetime() })
+        .optional(),
+    })
+    .optional(),
   createdAt: z.iso.datetime(),
 });
 export const orderListSchema = z.object({ orders: z.array(orderSchema) });
@@ -267,13 +297,40 @@ export const driverSchema = z.object({
 });
 export const driverListSchema = z.object({ drivers: z.array(driverSchema) });
 
+/** A phone's own ID for something it asked for; the same one is never done twice. */
+export const clientIdSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9_-]{8,64}$/, 'Not a valid request ID');
+
+export const FAILURE_CODES = [
+  'no_one_home',
+  'wrong_address',
+  'refused',
+  'cannot_pay',
+  'unreachable',
+  'access_problem',
+  'other',
+] as const;
+export const failureCodeSchema = z.enum(FAILURE_CODES);
+
 export const completeDeliveryRequestSchema = z.strictObject({
-  code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit code'),
+  /** The recipient's six digits. Not needed once a manager has allowed a fallback. */
+  code: z
+    .string()
+    .regex(/^\d{6}$/, 'Enter the 6-digit code')
+    .optional(),
   /** Required for cash on delivery: the amount received. */
   cashCollected: amount.optional(),
+  /** A photo of the parcel at the door, uploaded before with this ID. */
+  photoId: clientIdSchema.optional(),
+  lat: z.number().min(-90).max(90).optional(),
+  lng: z.number().min(-180).max(180).optional(),
+  clientId: clientIdSchema.optional(),
 });
 export const failDeliveryRequestSchema = z.strictObject({
+  code: failureCodeSchema.optional(),
   reason: z.string().trim().min(3).max(200),
+  clientId: clientIdSchema.optional(),
 });
 
 export const stockItemSchema = z.object({
@@ -420,6 +477,7 @@ export type CompleteDeliveryRequest = z.infer<
   typeof completeDeliveryRequestSchema
 >;
 export type FailDeliveryRequest = z.infer<typeof failDeliveryRequestSchema>;
+export type FailureCode = z.infer<typeof failureCodeSchema>;
 export type StockItem = z.infer<typeof stockItemSchema>;
 export type StockList = z.infer<typeof stockListSchema>;
 export type StockUpdateRequest = z.infer<typeof stockUpdateRequestSchema>;

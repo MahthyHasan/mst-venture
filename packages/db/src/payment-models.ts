@@ -224,7 +224,11 @@ export const notificationLogSchema = new Schema(
     userId: { type: Schema.Types.ObjectId },
     orderId: { type: Schema.Types.ObjectId },
     template: { type: String, required: true },
-    channel: { type: String, enum: ['email', 'sms'] as const, required: true },
+    channel: {
+      type: String,
+      enum: ['email', 'sms', 'push'] as const,
+      required: true,
+    },
     locale: { type: String, required: true },
     status: {
       type: String,

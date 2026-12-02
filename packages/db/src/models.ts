@@ -34,6 +34,15 @@ import {
 } from './payment-models.js';
 import { pickListSchema } from './fulfilment-models.js';
 import {
+  cashHandoverSchema,
+  driverActionSchema,
+  driverLocationSchema,
+  driverProfileSchema,
+  pushSubscriptionSchema,
+  shiftSchema,
+  vehicleSchema,
+} from './delivery-models.js';
+import {
   brandSchema,
   categorySchema,
   priceChangeSchema,
@@ -175,6 +184,33 @@ export function getModels(connection: Connection) {
     ),
     Cart: connection.model('Cart', cartSchema, 'carts'),
     PickList: connection.model('PickList', pickListSchema, 'pickLists'),
+    Vehicle: connection.model('Vehicle', vehicleSchema, 'vehicles'),
+    DriverProfile: connection.model(
+      'DriverProfile',
+      driverProfileSchema,
+      'driverProfiles',
+    ),
+    Shift: connection.model('Shift', shiftSchema, 'shifts'),
+    DriverLocation: connection.model(
+      'DriverLocation',
+      driverLocationSchema,
+      'driverLocations',
+    ),
+    DriverAction: connection.model(
+      'DriverAction',
+      driverActionSchema,
+      'driverActions',
+    ),
+    PushSubscription: connection.model(
+      'PushSubscription',
+      pushSubscriptionSchema,
+      'pushSubscriptions',
+    ),
+    CashHandover: connection.model(
+      'CashHandover',
+      cashHandoverSchema,
+      'cashHandovers',
+    ),
     Payment: connection.model('Payment', paymentSchema, 'payments'),
     PaymentEvent: connection.model(
       'PaymentEvent',

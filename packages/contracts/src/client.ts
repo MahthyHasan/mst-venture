@@ -11,6 +11,7 @@ import type {
   AdvanceRequest,
   CheckoutRequest,
   CompleteDeliveryRequest,
+  FailDeliveryRequest,
   CreateProductRequest,
   UpdateProductRequest,
   QuoteRequest,
@@ -79,6 +80,23 @@ import type {
   ShortRequest,
   SubstituteRequest,
 } from './fulfilment.js';
+import type {
+  AvailabilityRequest,
+  DriverProfileInput,
+  FallbackDecision,
+  HandoverRequest,
+  InspectReturn,
+  LocationBatch,
+  PushSubscriptionInput,
+  ReceiveHandover,
+  RescheduleRequest,
+  ReturnRequest,
+  ShiftInput,
+  ShiftStart,
+  SyncRequest,
+  VehicleInput,
+  VehicleUpdate,
+} from './delivery.js';
 import { apiErrorSchema } from './errors.js';
 import { API_BASE_PATH, apiRoutes, type RouteContract } from './routes.js';
 
@@ -158,7 +176,10 @@ export function createApiClient(options: ApiClientOptions) {
           input.form ??
           (input.body === undefined ? undefined : JSON.stringify(input.body)),
         cache: 'no-store',
-        signal: AbortSignal.timeout(options.timeoutMs ?? 5_000),
+        // A photo or file takes longer than a short request on a weak connection.
+        signal: AbortSignal.timeout(
+          options.timeoutMs ?? (input.form ? 60_000 : 5_000),
+        ),
       });
     } catch {
       throw new ApiRequestError('NETWORK_ERROR', 'The API cannot be reached.');
@@ -413,8 +434,64 @@ export function createApiClient(options: ApiClientOptions) {
     startDelivery: (id: string) => request('startDelivery', { params: { id } }),
     completeDelivery: (id: string, body: CompleteDeliveryRequest) =>
       request('completeDelivery', { params: { id }, body }),
-    failDelivery: (id: string, reason: string) =>
-      request('failDelivery', { params: { id }, body: { reason } }),
+    failDelivery: (id: string, body: FailDeliveryRequest) =>
+      request('failDelivery', { params: { id }, body }),
+    deliveryBoard: () => request('deliveryBoard'),
+    createVehicle: (body: VehicleInput) => request('createVehicle', { body }),
+    updateVehicle: (id: string, body: VehicleUpdate) =>
+      request('updateVehicle', { params: { id }, body }),
+    saveDriverProfile: (id: string, body: DriverProfileInput) =>
+      request('saveDriverProfile', { params: { id }, body }),
+    createShift: (body: ShiftInput) => request('createShift', { body }),
+    cancelShift: (id: string) => request('cancelShift', { params: { id } }),
+    endShiftForDriver: (id: string) =>
+      request('endShiftForDriver', { params: { id } }),
+    unassignDriver: (id: string) =>
+      request('unassignDriver', { params: { id } }),
+    rescheduleDelivery: (id: string, body: RescheduleRequest) =>
+      request('rescheduleDelivery', { params: { id }, body }),
+    returnToWarehouse: (id: string, body: ReturnRequest = {}) =>
+      request('returnToWarehouse', { params: { id }, body }),
+    decideFallback: (id: string, body: FallbackDecision) =>
+      request('decideFallback', { params: { id }, body }),
+    deliveryPhoto: (id: string) => request('deliveryPhoto', { params: { id } }),
+    returnedParcels: () => request('returnedParcels'),
+    inspectReturn: (id: string, body: InspectReturn) =>
+      request('inspectReturn', { params: { id }, body }),
+    cashReport: () => request('cashReport'),
+    receiveHandover: (id: string, body: ReceiveHandover) =>
+      request('receiveHandover', { params: { id }, body }),
+    trackingLink: (id: string) => request('trackingLink', { params: { id } }),
+    trackOrder: (token: string) => request('trackOrder', { params: { token } }),
+    driverMe: () => request('driverMe'),
+    driverStartShift: (body: ShiftStart = {}) =>
+      request('driverStartShift', { body }),
+    driverEndShift: () => request('driverEndShift'),
+    setAvailability: (body: AvailabilityRequest) =>
+      request('setAvailability', { body }),
+    giveConsent: (location: boolean) =>
+      request('giveConsent', { body: { location } }),
+    acceptJob: (id: string) => request('acceptJob', { params: { id } }),
+    pickupJob: (id: string) => request('pickupJob', { params: { id } }),
+    askFallback: (id: string, reason: string) =>
+      request('askFallback', { params: { id }, body: { reason } }),
+    uploadDeliveryPhoto: (id: string, photoId: string, file: Blob) => {
+      const form = new FormData();
+      form.append('file', file, 'photo.jpg');
+      return request('uploadDeliveryPhoto', {
+        params: { id, photoId },
+        form,
+      });
+    },
+    sendLocation: (id: string, body: LocationBatch) =>
+      request('sendLocation', { params: { id }, body }),
+    driverSync: (body: SyncRequest) => request('driverSync', { body }),
+    driverCash: () => request('driverCash'),
+    submitHandover: (body: HandoverRequest) =>
+      request('submitHandover', { body }),
+    pushKey: () => request('pushKey'),
+    subscribePush: (body: PushSubscriptionInput) =>
+      request('subscribePush', { body }),
   };
 }
 
