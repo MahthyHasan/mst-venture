@@ -105,7 +105,7 @@ export const refundSchema = new Schema(
     },
     kind: {
       type: String,
-      enum: ['staff', 'cancellation', 'late_payment'] as const,
+      enum: ['staff', 'cancellation', 'late_payment', 'adjustment'] as const,
       required: true,
       immutable: true,
     },

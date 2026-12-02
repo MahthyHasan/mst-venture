@@ -71,6 +71,14 @@ import type {
   RefundDecision,
   RefundRequest,
 } from './payments.js';
+import type {
+  AssignPickerRequest,
+  MeasureRequest,
+  PackRequest,
+  PickRequest,
+  ShortRequest,
+  SubstituteRequest,
+} from './fulfilment.js';
 import { apiErrorSchema } from './errors.js';
 import { API_BASE_PATH, apiRoutes, type RouteContract } from './routes.js';
 
@@ -212,6 +220,26 @@ export function createApiClient(options: ApiClientOptions) {
     createCoupon: (body: CouponInput) => request('createCoupon', { body }),
     updateCoupon: (id: string, body: CouponUpdate) =>
       request('updateCoupon', { params: { id }, body }),
+    fulfilmentQueue: () => request('fulfilmentQueue'),
+    claimPickList: (id: string) => request('claimPickList', { params: { id } }),
+    pickList: (id: string) => request('pickList', { params: { id } }),
+    assignPicker: (id: string, body: AssignPickerRequest) =>
+      request('assignPicker', { params: { id }, body }),
+    pickItem: (id: string, body: PickRequest) =>
+      request('pickItem', { params: { id }, body }),
+    reportShort: (id: string, body: ShortRequest) =>
+      request('reportShort', { params: { id }, body }),
+    measureWeight: (id: string, body: MeasureRequest) =>
+      request('measureWeight', { params: { id }, body }),
+    proposeSubstitute: (id: string, body: SubstituteRequest) =>
+      request('proposeSubstitute', { params: { id }, body }),
+    packOrder: (id: string, body: PackRequest) =>
+      request('packOrder', { params: { id }, body }),
+    parcelLabels: (id: string) => request('parcelLabels', { params: { id } }),
+    approveSubstitution: (id: string, productId: string) =>
+      request('approveSubstitution', { params: { id, productId } }),
+    rejectSubstitution: (id: string, productId: string) =>
+      request('rejectSubstitution', { params: { id, productId } }),
     payOrder: (id: string) => request('payOrder', { params: { id } }),
     uploadPaymentProof: (id: string, file: Blob) => {
       const form = new FormData();

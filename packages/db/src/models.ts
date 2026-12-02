@@ -32,6 +32,7 @@ import {
   reconciliationReportSchema,
   refundSchema,
 } from './payment-models.js';
+import { pickListSchema } from './fulfilment-models.js';
 import {
   brandSchema,
   categorySchema,
@@ -173,6 +174,7 @@ export function getModels(connection: Connection) {
       'couponUsages',
     ),
     Cart: connection.model('Cart', cartSchema, 'carts'),
+    PickList: connection.model('PickList', pickListSchema, 'pickLists'),
     Payment: connection.model('Payment', paymentSchema, 'payments'),
     PaymentEvent: connection.model(
       'PaymentEvent',

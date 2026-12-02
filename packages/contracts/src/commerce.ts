@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { phoneSchema } from './auth.js';
 import { countryCodeSchema, currencyCodeSchema } from './markets.js';
 import { coordinatesSchema } from './geo.js';
+import { buyerSubstitutionSchema } from './fulfilment.js';
 
 const id = z.string().regex(/^[0-9a-f]{24}$/, 'Not a valid ID');
 /** Money in minor units, such as cents. Never a decimal number. */
@@ -247,6 +248,8 @@ export const buyerPaymentSchema = z.object({
 export const buyerOrderSchema = orderSchema.extend({
   deliveryCode: z.string(),
   payment: buyerPaymentSchema.optional(),
+  /** Replacements the warehouse proposes for items it could not find. */
+  substitutions: z.array(buyerSubstitutionSchema).default([]),
 });
 export const buyerOrderListSchema = z.object({
   orders: z.array(buyerOrderSchema),
@@ -287,6 +290,8 @@ export const stockItemSchema = z.object({
   taxCategoryId: id.optional(),
   isPerishable: z.boolean().optional(),
   isVariableWeight: z.boolean().optional(),
+  barcode: z.string().optional(),
+  unitWeightGrams: z.int().optional(),
   variantGroup: z.string().optional(),
   variantLabel: z.string().optional(),
   countryCode: countryCodeSchema,
@@ -345,6 +350,8 @@ const productDetails = {
   taxCategoryId: id.optional(),
   isPerishable: z.boolean().optional(),
   isVariableWeight: z.boolean().optional(),
+  barcode: z.string().trim().min(4).max(32).optional(),
+  unitWeightGrams: z.int().min(1).max(1_000_000).optional(),
   variantGroup: variantSchema.optional(),
   variantLabel: variantSchema.optional(),
 };
@@ -380,6 +387,8 @@ export const updateProductRequestSchema = z
     taxCategoryId: id.nullable().optional(),
     isPerishable: z.boolean().optional(),
     isVariableWeight: z.boolean().optional(),
+    barcode: z.string().trim().min(4).max(32).nullable().optional(),
+    unitWeightGrams: z.int().min(1).max(1_000_000).nullable().optional(),
     variantGroup: variantSchema.nullable().optional(),
     variantLabel: variantSchema.nullable().optional(),
   })

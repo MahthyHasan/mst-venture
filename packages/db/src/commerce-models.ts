@@ -35,6 +35,10 @@ export const productSchema = new Schema(
     isPerishable: { type: Boolean },
     /** Sold by weight: the amount charged follows what is weighed. */
     isVariableWeight: { type: Boolean },
+    /** The code on the package, scanned when picking. */
+    barcode: { type: String },
+    /** Weight of one unit in grams, for goods sold by weight. */
+    unitWeightGrams: { type: Number, min: 1 },
     /** Products with the same group are choices of one item, such as sizes. */
     variantGroup: { type: String },
     variantLabel: { type: String },
@@ -146,6 +150,17 @@ export const orderSchema = new Schema(
       default: 'none',
     },
     refundedAmount: { type: Number, min: 0, default: 0 },
+    /** What the order cost before picking changed it (short items, weight). */
+    originalTotals: {
+      subtotal: { type: Number, min: 0 },
+      discount: { type: Number, min: 0 },
+      tax: { type: Number, min: 0 },
+      deliveryFee: { type: Number, min: 0 },
+      grandTotal: { type: Number, min: 0 },
+    },
+    /** Stock set aside for replacements the buyer agreed to. */
+    extraHoldIds: { type: [Schema.Types.ObjectId], default: [] },
+    parcels: { type: Number, min: 1 },
     /** An unpaid online order is cancelled if this time passes. */
     paymentDueAt: { type: Date },
     locale: { type: String, enum: ['en', 'ar'] as const, default: 'en' },

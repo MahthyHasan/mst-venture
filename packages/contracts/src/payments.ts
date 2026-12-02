@@ -90,7 +90,7 @@ export const refundViewSchema = z.object({
   countryCode: countryCodeSchema,
   currency: currencyCodeSchema,
   amount,
-  kind: z.enum(['staff', 'cancellation', 'late_payment']),
+  kind: z.enum(['staff', 'cancellation', 'late_payment', 'adjustment']),
   status: z.enum(['requested', 'approved', 'rejected', 'processed', 'failed']),
   reason: z.string(),
   requestedByName: z.string().optional(),

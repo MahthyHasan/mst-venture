@@ -9,6 +9,7 @@ export * from './identity-models.js';
 export * from './inventory-models.js';
 export * from './storefront-models.js';
 export * from './payment-models.js';
+export * from './fulfilment-models.js';
 export * from './migrate.js';
 export * from './models.js';
 export * from './reset.js';
