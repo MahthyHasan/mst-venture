@@ -119,6 +119,26 @@ export const TEMPLATES: Record<string, Record<Locale, Text>> = {
       body: 'مرحباً {name}، تم إلغاء الطلب {orderNumber}. إذا كنت قد دفعت فسيُعاد المبلغ إليك.',
     },
   },
+  substitution_proposed: {
+    en: {
+      subject: 'A replacement for an item in {orderNumber}',
+      body: 'Hello {name}, we could not find an item in order {orderNumber}. Open your orders to accept or turn down our replacement. If you do not answer in time, we leave the item out and refund it.',
+    },
+    ar: {
+      subject: 'بديل لأحد المنتجات في الطلب {orderNumber}',
+      body: 'مرحباً {name}، لم نجد أحد المنتجات في الطلب {orderNumber}. افتح طلباتك لقبول البديل أو رفضه. إذا لم تجب في الوقت المحدد فسنستبعد المنتج ونعيد ثمنه.',
+    },
+  },
+  order_adjusted: {
+    en: {
+      subject: 'Your order {orderNumber} changed',
+      body: 'Hello {name}, some items in order {orderNumber} were not available or weighed differently. Your total is now {total}. Any amount you paid beyond it is refunded.',
+    },
+    ar: {
+      subject: 'تغيّر طلبك {orderNumber}',
+      body: 'مرحباً {name}، بعض المنتجات في الطلب {orderNumber} لم تكن متوفرة أو اختلف وزنها. إجمالي طلبك الآن {total}. وسيُعاد إليك أي مبلغ دفعته زيادة عنه.',
+    },
+  },
   refund_processed: {
     en: {
       subject: 'Refund for {orderNumber}',
@@ -166,6 +186,8 @@ export function templateFor(type: string, payload: Record<string, unknown>) {
     }
   }
   if (type === 'payment.failed') return 'payment_failed';
+  if (type === 'substitution.proposed') return 'substitution_proposed';
+  if (type === 'order.adjusted') return 'order_adjusted';
   if (type === 'refund.processed') return 'refund_processed';
   return undefined;
 }
@@ -187,6 +209,8 @@ export class OrderNotifications {
     'order.status_changed',
     'payment.failed',
     'refund.processed',
+    'substitution.proposed',
+    'order.adjusted',
   ] as const;
 
   async handle(

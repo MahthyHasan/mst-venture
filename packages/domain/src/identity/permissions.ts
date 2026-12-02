@@ -25,6 +25,7 @@ export type Permission =
   | 'catalog.product.manage'
   | 'catalog.taxonomy.manage'
   | 'catalog.coupon.manage'
+  | 'fulfilment.assign'
   | 'payments.read'
   | 'payments.verify'
   | 'payments.refund.request'
@@ -51,6 +52,7 @@ const everythingButDriving: Permission[] = [
   'audit.log.read',
   'catalog.product.manage',
   'catalog.coupon.manage',
+  'fulfilment.assign',
   'payments.read',
   'payments.verify',
   'payments.refund.request',
@@ -78,6 +80,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   order_manager: [
     'orders.order.read',
     'orders.order.fulfil',
+    'fulfilment.assign',
     'payments.read',
     'payments.refund.request',
   ],

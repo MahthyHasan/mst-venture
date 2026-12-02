@@ -38,3 +38,4 @@ export * from './payments/idempotency.service.js';
 export * from './payments/payment.service.js';
 export * from './payments/payment-flow.service.js';
 export * from './notify/order-messages.js';
+export * from './fulfilment/fulfilment.service.js';

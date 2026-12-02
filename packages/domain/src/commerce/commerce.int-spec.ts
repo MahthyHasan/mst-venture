@@ -93,9 +93,17 @@ describe('orders from destination to delivery', () => {
   };
 
   const toDispatch = async (id: string, ops = 'lk.ops') => {
-    for (const to of ['picking', 'packed', 'ready_for_dispatch'] as const) {
-      await orders.advance(people[ops]!, id, to);
+    // Taking the order, picking every item, packing it, then dispatch.
+    await orders.advance(people[ops]!, id, 'picking');
+    const list = await orders.fulfilment.view(people[ops]!, id);
+    for (const line of list.lines) {
+      await orders.fulfilment.pick(people[ops]!, id, {
+        productId: line.productId,
+        quantity: line.ordered,
+      });
     }
+    await orders.fulfilment.pack(people[ops]!, id, { parcels: 1 });
+    await orders.advance(people[ops]!, id, 'ready_for_dispatch');
   };
 
   describe('the destination decides', () => {

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { DomainError } from '../errors.js';
 import {
+  calculateOrder,
   calculateTotals,
   couponDiscount,
   divideRoundHalfUp,
+  weighedTotal,
   taxOf,
   type CouponRule,
   type PricedLine,
@@ -242,3 +244,43 @@ describe('coupon discount', () => {
     expect(qa).toMatchObject({ discount: 1000, tax: 75, grandTotal: 2075 });
   });
 });
+
+describe('goods sold by weight', () => {
+  it.each<[string, number, number, number, number]>([
+    ['exactly the nominal weight', 30_000, 1000, 1000, 30_000],
+    ['lighter: 940 g of a 1 kg unit at 300.00', 30_000, 1000, 940, 28_200],
+    ['heavier: 1,060 g', 30_000, 1000, 1060, 31_800],
+    ['rounds half up: 333 g at 0.05', 5, 1000, 333, 2],
+    ['QAR 12.50 a kilo, 2 units weighing 2,130 g', 1250, 1000, 2130, 2663],
+  ])('%s', (_name, price, unit, measured, expected) => {
+    expect(weighedTotal(price, unit, measured)).toBe(expected);
+  });
+
+  it('refuses a unit with no weight', () => {
+    expect(() => weighedTotal(100, 0, 100)).toThrow(DomainError);
+  });
+
+  it('uses the weighed total for the line, tax and all', () => {
+    const { totals, lineTaxes } = calculateOrderWithTax();
+    expect(totals).toMatchObject({
+      subtotal: 28_200,
+      tax: 1343,
+      grandTotal: 28_200 + 500,
+    });
+    expect(lineTaxes).toEqual([1343]);
+  });
+});
+
+function calculateOrderWithTax() {
+  return calculateOrder({
+    lines: [
+      {
+        unitPrice: 30_000,
+        quantity: 1,
+        lineTotal: weighedTotal(30_000, 1000, 940),
+        tax: { rateBps: 500, mode: 'inclusive' },
+      },
+    ],
+    deliveryFee: 500,
+  });
+}

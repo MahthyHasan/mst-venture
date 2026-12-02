@@ -91,6 +91,7 @@ const jobs = {
     return {
       ...(await inventory.everyMinute()),
       payments: await payments.everyMinute(),
+      replacements: await orders.fulfilment.expireSubstitutions(),
     };
   },
   everyFiveMinutes: () => inventory.everyFiveMinutes(),

@@ -94,7 +94,7 @@ export interface RefundRecord {
   paymentId: Types.ObjectId;
   amount: number;
   currency: CurrencyCode;
-  kind: 'staff' | 'cancellation' | 'late_payment';
+  kind: 'staff' | 'cancellation' | 'late_payment' | 'adjustment';
   status: 'requested' | 'approved' | 'rejected' | 'processed' | 'failed';
   reason: string;
   requestedByUserId?: Types.ObjectId | null;

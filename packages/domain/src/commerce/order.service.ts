@@ -3,6 +3,7 @@ import type {
   AdvanceRequest,
   BuyerOrder,
   BuyerPayment,
+  BuyerSubstitution,
   BuyerOrderList,
   CheckoutRequest,
   CompleteDeliveryRequest,
@@ -20,6 +21,7 @@ import { DomainError } from '../errors.js';
 import { inTransaction } from '../transaction.js';
 import type { AuditService } from '../audit/audit.service.js';
 import { countriesFor, requireScope } from '../identity/permissions.js';
+import { FulfilmentService } from '../fulfilment/fulfilment.service.js';
 import { ZoneService } from '../geo/zone.service.js';
 import { StockService } from '../inventory/stock.service.js';
 import { IdempotencyService } from '../payments/idempotency.service.js';
@@ -43,7 +45,6 @@ type OrderModels = Pick<
   | 'MarketProduct'
   | 'StockMovement'
   | 'User'
-  | 'StockBatch'
   | 'StockHold'
   | 'Warehouse'
   | 'OutboxEvent'
@@ -55,6 +56,10 @@ type OrderModels = Pick<
   | 'Zone'
   | 'SlotBooking'
   | 'IdempotencyKey'
+  | 'PickList'
+  | 'Product'
+  | 'StockBatch'
+  | 'TaxRate'
 >;
 
 /** The only changes of status that are allowed. */
@@ -141,10 +146,12 @@ function toOrder(record: OrderDocument): Order {
 const toBuyerOrder = (
   record: OrderDocument,
   payment?: BuyerPayment,
+  substitutions: BuyerSubstitution[] = [],
 ): BuyerOrder => ({
   ...toOrder(record),
   deliveryCode: record.deliveryCode,
   ...(payment && { payment }),
+  substitutions,
 });
 
 export interface OrderOptions {
@@ -160,6 +167,8 @@ export class OrderService {
   private readonly idempotency: IdempotencyService;
   /** The records of money; shared with the payment flow. */
   readonly payments: PaymentService;
+  /** Picking, replacements and packing. */
+  readonly fulfilment: FulfilmentService;
 
   constructor(
     private readonly connection: Connection,
@@ -181,6 +190,13 @@ export class OrderService {
         ...options.payments,
         allowTestPayments: options.allowTestPayments,
       },
+      now,
+    );
+    this.fulfilment = new FulfilmentService(
+      connection,
+      models,
+      this.payments,
+      audit,
       now,
     );
   }
@@ -451,6 +467,17 @@ export class OrderService {
     };
   }
 
+  /** The buyer answers a replacement the warehouse proposed. */
+  async answerSubstitution(
+    principal: Principal,
+    id: string,
+    productId: string,
+    accept: boolean,
+  ): Promise<BuyerOrder> {
+    await this.fulfilment.decide(principal, id, productId, accept);
+    return this.buyerView((await this.models.Order.findById(id))!);
+  }
+
   /** Starts, or starts again, the card payment of an unpaid order. */
   async pay(principal: Principal, id: string): Promise<BuyerOrder> {
     const order = await this.models.Order.findOne({
@@ -493,7 +520,12 @@ export class OrderService {
   /** An order as its buyer sees it, with its payment. */
   async buyerView(order: OrderDocument): Promise<BuyerOrder> {
     const views = await this.paymentViews([order]);
-    return toBuyerOrder(order, views.get(String(order._id)));
+    const offers = await this.fulfilment.substitutionsFor([order._id]);
+    return toBuyerOrder(
+      order,
+      views.get(String(order._id)),
+      offers.get(String(order._id)),
+    );
   }
 
   private async paymentViews(orders: OrderDocument[]) {
@@ -548,8 +580,13 @@ export class OrderService {
       .sort({ createdAt: -1 })
       .limit(100);
     const views = await this.paymentViews(orders);
+    const offers = await this.fulfilment.substitutionsFor(
+      orders.map((o) => o._id),
+    );
     return {
-      orders: orders.map((o) => toBuyerOrder(o, views.get(String(o._id)))),
+      orders: orders.map((o) =>
+        toBuyerOrder(o, views.get(String(o._id)), offers.get(String(o._id))),
+      ),
     };
   }
 
@@ -589,7 +626,23 @@ export class OrderService {
     to: AdvanceRequest['to'],
   ): Promise<Order> {
     const order = await this.scopedOrder(principal, 'orders.order.fulfil', id);
-    return toOrder(await this.move(order, to, principal));
+    if (to === 'picking') {
+      // Taking an order is how picking starts; only one person can.
+      await this.fulfilment.claim(principal, id);
+      return toOrder((await this.models.Order.findById(id))!);
+    }
+    if (to === 'packed') {
+      throw new DomainError(
+        'CONFLICT',
+        'An order is packed from its pick list, once every item is settled.',
+      );
+    }
+    const moved = await this.move(order, to, principal);
+    // A paid order that was cancelled is paid back now, not at the next job run.
+    if (to === 'cancelled') {
+      await this.payments.processApprovedRefunds().catch(() => undefined);
+    }
+    return toOrder((await this.models.Order.findById(moved._id)) ?? moved);
   }
 
   async drivers(principal: Principal): Promise<DriverList> {
@@ -1053,6 +1106,23 @@ export class OrderService {
           else await this.stock.consume(...args);
         } else {
           await this.settleWithoutHold(updated, to, actorUserId, session);
+        }
+        // Stock set aside for replacements follows the same road.
+        for (const extra of updated.extraHoldIds ?? []) {
+          const args = [
+            session,
+            extra,
+            { ...(actorUserId && { actorUserId }), reason },
+          ] as const;
+          if (to === 'cancelled') await this.stock.release(...args);
+          else await this.stock.consume(...args);
+        }
+        if (to === 'cancelled') {
+          await this.models.PickList.updateOne(
+            { orderId: updated._id, status: 'picking' },
+            { $set: { status: 'cancelled' } },
+            { session },
+          );
         }
       }
       return updated;

@@ -344,6 +344,25 @@ export async function seedDemo(
       }
     }
 
+    // Barcodes to scan when picking (examples), and bananas sold by weight.
+    const everyProduct = await models.Product.find({ organizationId }).sort({
+      sku: 1,
+    });
+    for (const [index, product] of everyProduct.entries()) {
+      await models.Product.updateOne(
+        { _id: product._id },
+        {
+          $set: {
+            barcode: `47900${String(index + 1).padStart(8, '0')}`,
+            ...(product.sku === 'BANANA-1KG' && {
+              isVariableWeight: true,
+              unitWeightGrams: 1000,
+            }),
+          },
+        },
+      );
+    }
+
     // Two discount codes to try at checkout.
     await models.Coupon.create([
       {

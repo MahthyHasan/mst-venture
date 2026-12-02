@@ -13,6 +13,11 @@ export interface PricedLine {
   /** Price of one unit, in minor units. */
   unitPrice: number;
   quantity: number;
+  /**
+   * What the line costs when it is not unit price times quantity, such as goods
+   * sold by weight and charged for what was weighed.
+   */
+  lineTotal?: number;
   /** Tax rule of the product, if it is taxed. */
   tax?: TaxRule;
 }
@@ -104,7 +109,12 @@ export function calculateOrder(input: {
     if (!Number.isSafeInteger(line.quantity) || line.quantity < 1) {
       throw new DomainError('INVALID', 'A quantity must be at least 1.');
     }
-    return { ...line, total: line.unitPrice * line.quantity };
+    if (line.lineTotal !== undefined)
+      wholeNumber(line.lineTotal, 'A line total');
+    return {
+      ...line,
+      total: line.lineTotal ?? line.unitPrice * line.quantity,
+    };
   });
   const subtotal = listed.reduce((sum, line) => sum + line.total, 0);
   if (discount > subtotal) {
@@ -170,4 +180,22 @@ export function couponDiscount(rule: CouponRule, subtotal: number): number {
       : rule.value;
   const capped = rule.maxDiscount ? Math.min(raw, rule.maxDiscount) : raw;
   return Math.min(capped, subtotal);
+}
+
+/**
+ * What goods sold by weight cost for the weight measured, rounded half up.
+ * `unitPrice` is the price of one unit, which nominally weighs `unitGrams`.
+ */
+export function weighedTotal(
+  unitPrice: number,
+  unitGrams: number,
+  measuredGrams: number,
+): number {
+  if (!Number.isSafeInteger(unitGrams) || unitGrams < 1) {
+    throw new DomainError(
+      'INVALID',
+      'The unit weight must be at least 1 gram.',
+    );
+  }
+  return divideRoundHalfUp(unitPrice * measuredGrams, unitGrams);
 }

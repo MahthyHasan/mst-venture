@@ -20,6 +20,10 @@ import {
   StaffController,
 } from './commerce.controller.js';
 import {
+  FulfilmentController,
+  SubstitutionController,
+} from './fulfilment.controller.js';
+import {
   OrderPaymentController,
   PaymentWebhookController,
   StaffPaymentsController,
@@ -58,6 +62,8 @@ export class CommerceModule {
         ContextController,
         ZonesController,
         OrderPaymentController,
+        FulfilmentController,
+        SubstitutionController,
         PaymentWebhookController,
         StaffPaymentsController,
       ],

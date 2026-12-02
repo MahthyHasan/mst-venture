@@ -901,9 +901,16 @@ describe('checkout, payments and refunds', () => {
 
     it('record cash collected at delivery, so it can be refunded too', async () => {
       const order = await place('cash_on_delivery');
-      for (const to of ['picking', 'packed', 'ready_for_dispatch'] as const) {
-        await orders.advance(people['lk.ops']!, order.id, to);
+      const ops = people['lk.ops']!;
+      await orders.advance(ops, order.id, 'picking');
+      for (const line of (await orders.fulfilment.view(ops, order.id)).lines) {
+        await orders.fulfilment.pick(ops, order.id, {
+          productId: line.productId,
+          quantity: line.ordered,
+        });
       }
+      await orders.fulfilment.pack(ops, order.id, { parcels: 1 });
+      await orders.advance(ops, order.id, 'ready_for_dispatch');
       const driver = people['lk.driver']!;
       await orders.assign(people['lk.ops']!, order.id, driver.userId);
       await orders.startDelivery(driver, order.id);

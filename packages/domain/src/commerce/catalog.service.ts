@@ -67,6 +67,8 @@ interface ProductDetails {
   taxCategoryId?: { toString(): string } | null;
   isPerishable?: boolean | null;
   isVariableWeight?: boolean | null;
+  barcode?: string | null;
+  unitWeightGrams?: number | null;
   variantGroup?: string | null;
   variantLabel?: string | null;
 }
@@ -79,6 +81,8 @@ const detailsOf = (product: ProductDetails) => ({
   ...(product.isVariableWeight != null && {
     isVariableWeight: product.isVariableWeight,
   }),
+  ...(product.barcode && { barcode: product.barcode }),
+  ...(product.unitWeightGrams && { unitWeightGrams: product.unitWeightGrams }),
   ...(product.variantGroup && { variantGroup: product.variantGroup }),
   ...(product.variantLabel && { variantLabel: product.variantLabel }),
 });

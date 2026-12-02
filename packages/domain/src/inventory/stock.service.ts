@@ -322,6 +322,81 @@ export class StockService {
     });
   }
 
+  /**
+   * Takes units out of a hold because they were not there when picked. The
+   * units leave the reserved stock as a loss, recorded in the history with the
+   * reason, so a later count can correct it. The hold keeps the rest.
+   */
+  async shorten(
+    session: ClientSession,
+    holdId: Types.ObjectId | string,
+    productId: Types.ObjectId | string,
+    quantity: number,
+    meta: { actorUserId?: string; reason: string },
+  ): Promise<void> {
+    if (!Number.isSafeInteger(quantity) || quantity < 1) {
+      throw new DomainError('INVALID', 'The quantity must be at least 1.');
+    }
+    const hold = await this.models.StockHold.findOne({
+      _id: holdId,
+      status: 'active',
+    })
+      .session(session)
+      .lean();
+    const line = hold?.lines.find(
+      (l) => String(l.productId) === String(productId),
+    );
+    if (!hold || !line || line.quantity < quantity) {
+      throw new DomainError(
+        'CONFLICT',
+        'That stock is no longer held for this order.',
+      );
+    }
+    // Takes from the batches that expire last, since the earliest are picked first.
+    let remaining = quantity;
+    const allocations = [...line.allocations].reverse().map((a) => ({
+      batchId: a.batchId,
+      quantity: a.quantity,
+    }));
+    for (const allocation of allocations) {
+      if (remaining === 0) break;
+      const take = Math.min(allocation.quantity, remaining);
+      const batch = await this.models.StockBatch.findById(allocation.batchId)
+        .session(session)
+        .lean();
+      await this.move(
+        session,
+        batch!,
+        { available: 0, reserved: -take },
+        {
+          organizationId: hold.organizationId,
+          countryCode: hold.countryCode as CountryCode,
+          kind: 'adjustment',
+          reason: meta.reason,
+          actorUserId: meta.actorUserId,
+          orderId: hold.orderId ?? undefined,
+        },
+      );
+      allocation.quantity -= take;
+      remaining -= take;
+    }
+    const lines = hold.lines.map((l) =>
+      String(l.productId) === String(productId)
+        ? {
+            productId: l.productId,
+            marketProductId: l.marketProductId,
+            quantity: l.quantity - quantity,
+            allocations: allocations.filter((a) => a.quantity > 0).reverse(),
+          }
+        : l,
+    );
+    await this.models.StockHold.updateOne(
+      { _id: holdId, status: 'active' },
+      { $set: { lines } },
+      { session },
+    );
+  }
+
   /** The held stock left with the delivery. */
   consume(
     session: ClientSession,
