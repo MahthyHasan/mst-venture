@@ -20,6 +20,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useTrackOnce } from './analytics';
 import { PaymentPanel } from './payment-panel';
+import { SubstitutionPanel } from './substitution-panel';
 import { Page } from './parts';
 import { useStore } from './store';
 
@@ -97,6 +98,7 @@ export function OrderPanel({
 
       <OrderProgress status={order.status} />
       <PaymentPanel order={order} reload={reload} />
+      <SubstitutionPanel order={order} reload={reload} />
 
       {active ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-primary-soft p-4">
