@@ -1,26 +1,28 @@
 'use client';
 
-import type { Order } from '@mst/contracts';
 import {
-  Alert,
+  Badge,
   Button,
-  EmptyState,
-  formatMoney,
-  Icon,
   Logo,
-  moneyInput,
-  parseMoney,
   SignIn,
   Spinner,
-  StatusBadge,
-  TextField,
-  useAction,
   useIsBrowser,
   useLoad,
   useSession,
   type SessionClient,
 } from '@mst/ui';
-import { useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import { CashView } from './cash-view';
+import { JobsView } from './jobs-view';
+import { MeView, useInstallPrompt } from './me-view';
+import { useLocationSharing } from './use-location';
+import { overlay, useOutbox } from './use-outbox';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 const DEMO =
@@ -28,8 +30,26 @@ const DEMO =
     ? []
     : [
         { label: 'Driver, Sri Lanka', email: 'lk.driver@demo.test' },
+        {
+          label: 'Driver, Sri Lanka (off duty)',
+          email: 'lk.driver2@demo.test',
+        },
         { label: 'Driver, Qatar', email: 'qa.driver@demo.test' },
       ];
+
+/** How often the lists are asked for again while the app is open. */
+const POLL_MS = 8_000;
+
+const subscribeVisible = (notify: () => void) => {
+  document.addEventListener('visibilitychange', notify);
+  return () => document.removeEventListener('visibilitychange', notify);
+};
+const useVisible = () =>
+  useSyncExternalStore(
+    subscribeVisible,
+    () => document.visibilityState === 'visible',
+    () => true,
+  );
 
 export function DriverApp() {
   const isBrowser = useIsBrowser();
@@ -54,222 +74,161 @@ export function DriverApp() {
       </main>
     );
   }
+  return <Signed key={user.id} client={client} userId={user.id} />;
+}
+
+type Tab = 'jobs' | 'cash' | 'me';
+
+function Signed({ client, userId }: { client: SessionClient; userId: string }) {
+  const [tab, setTab] = useState<Tab>('jobs');
+  const visible = useVisible();
+  const install = useInstallPrompt();
+
+  // Nothing is asked for while the screen is off or the phone has no signal.
+  const [online, setOnline] = useState(true);
+  const live = visible && online;
+  const jobs = useLoad(
+    `jobs-${userId}`,
+    () => client.call((api) => api.driverJobs()),
+    live ? POLL_MS : undefined,
+  );
+  const me = useLoad(
+    `me-${userId}`,
+    () => client.call((api) => api.driverMe()),
+    live ? 30_000 : undefined,
+  );
+  const cash = useLoad(
+    `cash-${userId}`,
+    () => client.call((api) => api.driverCash()),
+    live ? 30_000 : undefined,
+  );
+  const reloadJobs = jobs.reload;
+  const reloadMe = me.reload;
+  const reloadCash = cash.reload;
+  const reloadAll = useCallback(() => {
+    reloadJobs();
+    reloadMe();
+    reloadCash();
+  }, [reloadJobs, reloadMe, reloadCash]);
+
+  const outbox = useOutbox(client, userId, reloadAll);
+  useEffect(() => {
+    // The outbox tracks the connection; the lists follow it.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setOnline(outbox.online);
+    if (outbox.online) reloadJobs();
+  }, [outbox.online, reloadJobs]);
+
+  const shown = overlay(jobs.data?.orders ?? [], outbox.pending);
+  const onRoad = shown
+    .filter((job) => job.status === 'out_for_delivery')
+    .map((job) => job.id);
+  const location = useLocationSharing(
+    onRoad,
+    me.data?.locationConsent ?? false,
+    outbox.enqueue,
+  );
+
+  // A new job while the app is in the background: a notification, if allowed.
+  const seen = useRef<Set<string>>(undefined);
+  useEffect(() => {
+    if (!jobs.data) return;
+    const ids = new Set(jobs.data.orders.map((o) => o.id));
+    const fresh = seen.current
+      ? [...ids].filter((id) => !seen.current!.has(id))
+      : [];
+    seen.current = ids;
+    if (
+      fresh.length > 0 &&
+      document.visibilityState === 'hidden' &&
+      'Notification' in window &&
+      Notification.permission === 'granted' &&
+      'serviceWorker' in navigator
+    ) {
+      void navigator.serviceWorker.ready.then((registration) =>
+        registration.showNotification('New delivery', {
+          body: `${fresh.length} new ${fresh.length === 1 ? 'job' : 'jobs'} for you`,
+          icon: '/icons/icon-192.png',
+        }),
+      );
+    }
+  }, [jobs.data]);
+
+  const tabs: { id: Tab; label: string; count?: number }[] = [
+    { id: 'jobs', label: 'Jobs', count: shown.length },
+    { id: 'cash', label: 'Cash', count: cash.data?.orders.length },
+    { id: 'me', label: 'Me', count: outbox.problems.length },
+  ];
+
   return (
     <>
       <header className="sticky top-0 z-20 border-b border-border bg-surface/95 backdrop-blur">
         <div className="mx-auto flex h-14 w-full max-w-md items-center justify-between gap-3 px-4">
           <Logo subtitle="Driver" />
-          <Button
-            variant="ghost"
-            size="sm"
-            className="whitespace-nowrap"
-            onClick={() => void client.signOut()}
-          >
-            Sign out
-          </Button>
-        </div>
-      </header>
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 p-4">
-        <p className="text-sm text-muted">Signed in as {user.name}</p>
-        <Jobs key={user.id} client={client} userId={user.id} />
-      </main>
-    </>
-  );
-}
-
-function Jobs({ client, userId }: { client: SessionClient; userId: string }) {
-  const jobs = useLoad(
-    `jobs-${userId}`,
-    () => client.call((api) => api.driverJobs()),
-    4_000,
-  );
-
-  if (!jobs.data) {
-    return jobs.error ? (
-      <Alert tone="error" title={jobs.error} />
-    ) : (
-      <Spinner label="Loading your deliveries" />
-    );
-  }
-  const list = jobs.data.orders;
-  if (list.length === 0) {
-    return (
-      <EmptyState title="No deliveries assigned">
-        New jobs appear here automatically.
-      </EmptyState>
-    );
-  }
-  return (
-    <>
-      <h1 className="text-xl font-bold">
-        {list.length} {list.length === 1 ? 'delivery' : 'deliveries'} for you
-      </h1>
-      {list.map((order) => (
-        <Job
-          key={order.id}
-          client={client}
-          order={order}
-          reload={jobs.reload}
-        />
-      ))}
-    </>
-  );
-}
-
-function Job({
-  client,
-  order,
-  reload,
-}: {
-  client: SessionClient;
-  order: Order;
-  reload: () => void;
-}) {
-  const [code, setCode] = useState('');
-  const [cash, setCash] = useState('');
-  const [reason, setReason] = useState('');
-  const action = useAction();
-  const act = (request: Parameters<SessionClient['call']>[0]) =>
-    void action.run(async () => {
-      await client.call(request);
-      reload();
-    });
-  const needsCash = order.paymentMethod === 'cash_on_delivery';
-  const total = formatMoney(order.totals.grandTotal, order.currency);
-  const place = `${order.address.line}, ${order.address.areaName}`;
-
-  return (
-    <article className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-4 shadow-sm">
-      <header className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-bold">
-            <bdi dir="ltr">{order.orderNumber}</bdi>
-          </h2>
-          <p className="text-sm text-muted">
-            {order.lines.reduce((sum, l) => sum + l.quantity, 0)} items ·{' '}
-            {order.address.areaName}
-          </p>
-        </div>
-        <StatusBadge status={order.status} />
-      </header>
-
-      <section className="flex flex-col gap-2 rounded-xl bg-surface-muted p-3">
-        <p className="font-semibold">{order.recipient.name}</p>
-        <p className="text-sm">{place}</p>
-        {order.recipient.instructions ? (
-          <p className="text-sm text-muted">“{order.recipient.instructions}”</p>
-        ) : null}
-        <div className="mt-1 grid grid-cols-2 gap-2">
-          <a
-            href={`tel:${order.recipient.phone}`}
-            className="flex min-h-11 items-center justify-center rounded-xl border border-border bg-surface text-sm font-semibold hover:border-primary"
-          >
-            Call
-          </a>
-          <a
-            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`}
-            target="_blank"
-            rel="noreferrer"
-            className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface text-sm font-semibold hover:border-primary"
-          >
-            {Icon.pin({ width: 16, height: 16 })} Navigate
-          </a>
-        </div>
-      </section>
-
-      {needsCash ? (
-        <div className="flex items-center justify-between rounded-xl bg-warning-soft px-4 py-3">
-          <span className="text-sm font-medium text-warning">Collect cash</span>
-          <span className="text-xl font-bold">{total}</span>
-        </div>
-      ) : (
-        <p className="rounded-xl bg-primary-soft px-4 py-3 text-sm font-medium text-primary">
-          Already paid. Do not collect money.
-        </p>
-      )}
-
-      <details className="text-sm">
-        <summary className="cursor-pointer font-medium text-primary">
-          Parcel contents
-        </summary>
-        <ul className="mt-2">
-          {order.lines.map((line) => (
-            <li key={line.productId}>
-              {line.quantity} × {line.name} ({line.unit})
-            </li>
-          ))}
-        </ul>
-      </details>
-
-      {action.error ? <Alert tone="error" title={action.error} /> : null}
-
-      {order.status === 'ready_for_dispatch' ? (
-        <Button
-          size="lg"
-          disabled={action.busy}
-          onClick={() => act((api) => api.startDelivery(order.id))}
-        >
-          Collect parcel and start delivery
-        </Button>
-      ) : (
-        <>
-          <form
-            className="flex flex-col gap-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              act((api) =>
-                api.completeDelivery(order.id, {
-                  code,
-                  ...(needsCash && { cashCollected: parseMoney(cash) ?? 0 }),
-                }),
-              );
-            }}
-          >
-            <TextField
-              label="Delivery code from the recipient"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              required
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
-            />
-            {needsCash ? (
-              <TextField
-                label={`Cash received (${order.currency})`}
-                hint={`Collect ${total} (${moneyInput(order.totals.grandTotal)})`}
-                inputMode="decimal"
-                required
-                value={cash}
-                onChange={(event) => setCash(event.target.value)}
-              />
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            {location.sharing ? (
+              <Badge tone="success">Sharing location</Badge>
             ) : null}
-            <Button type="submit" size="lg" disabled={action.busy}>
-              Complete delivery
+            {!outbox.online ? <Badge tone="warning">Offline</Badge> : null}
+            {outbox.pending.length > 0 ? (
+              <Badge tone="warning">{outbox.pending.length} to send</Badge>
+            ) : null}
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 p-4 pb-28">
+        {tab === 'jobs' ? (
+          <JobsView
+            jobs={jobs.data ? shown : undefined}
+            loading={!jobs.error}
+            error={jobs.error}
+            offlineNotice={Boolean(jobs.error && jobs.data)}
+            client={client}
+            outbox={outbox}
+            reload={reloadAll}
+          />
+        ) : tab === 'cash' ? (
+          <CashView
+            due={cash.data}
+            error={cash.error}
+            client={client}
+            outbox={outbox}
+            reload={reloadAll}
+          />
+        ) : (
+          <MeView
+            me={me.data}
+            error={me.error}
+            client={client}
+            outbox={outbox}
+            reload={reloadAll}
+            sharing={location.sharing}
+            locationError={location.error}
+            install={install}
+            onSignOut={() => void client.signOut()}
+          />
+        )}
+      </main>
+      <nav
+        aria-label="Sections"
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="mx-auto grid max-w-md grid-cols-3">
+          {tabs.map((item) => (
+            <Button
+              key={item.id}
+              variant="ghost"
+              data-testid={`tab-${item.id}`}
+              aria-current={tab === item.id ? 'page' : undefined}
+              className={`min-h-14 rounded-none ${tab === item.id ? 'font-bold text-primary' : 'text-muted'}`}
+              onClick={() => setTab(item.id)}
+            >
+              {item.label}
+              {item.count ? ` (${item.count})` : ''}
             </Button>
-          </form>
-          <details className="text-sm">
-            <summary className="cursor-pointer font-medium text-danger">
-              Could not deliver?
-            </summary>
-            <div className="mt-3 flex flex-col gap-3">
-              <TextField
-                label="Reason"
-                placeholder="Nobody at home, wrong address…"
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
-              />
-              <Button
-                variant="danger"
-                disabled={action.busy || reason.trim().length < 3}
-                onClick={() => act((api) => api.failDelivery(order.id, reason))}
-              >
-                Report failed delivery
-              </Button>
-            </div>
-          </details>
-        </>
-      )}
-    </article>
+          ))}
+        </div>
+      </nav>
+    </>
   );
 }
