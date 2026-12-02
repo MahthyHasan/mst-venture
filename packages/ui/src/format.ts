@@ -39,6 +39,7 @@ export const statusLabels: Record<OrderStatus, string> = {
   ready_for_dispatch: 'Ready for dispatch',
   out_for_delivery: 'Out for delivery',
   delivery_failed: 'Delivery failed',
+  returned: 'Returned to the warehouse',
   delivered: 'Delivered',
   cancelled: 'Cancelled',
 };

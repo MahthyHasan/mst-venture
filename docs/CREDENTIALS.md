@@ -49,4 +49,6 @@ Apple Developer account, Google Play developer account, Firebase project.
 | Token signing secret (generate a new one for each environment) | `JWT_SECRET` |
 | Web addresses | `API_URL`, `NEXT_PUBLIC_API_URL`, `CORS_ORIGINS` |
 
+Delivery settings: `TRACKING_SECRET` (signs recipient links; at least 16 characters, must be changed for production), `LOCATION_RETENTION_DAYS`, and for alerts to drivers' phones `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (a `mailto:` address). Make the key pair yourself with the command in `.env.example`; it is not an account with anyone. Keep the private key with the other secrets: changing it makes every driver subscribe again.
+
 Payment settings so far: `PAYMENT_PROVIDER_LK`, `PAYMENT_PROVIDER_QA`, `PAYMENT_WEBHOOK_SECRET` and `WEB_PUBLIC_URL` (see `.env.example`). A real provider's keys and webhook secret are added with its adapter (P5-07, P5-08). SMS, email, maps, storage and Sentry settings will be added to `.env.example` when each integration is built.

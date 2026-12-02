@@ -404,6 +404,12 @@ async function paying() {
     await field('Street address', '12 Temple Road');
   };
 
+  // Start from an empty saved cart, so each order is one item and stock lasts.
+  await call('/cart/LK', {
+    method: 'POST',
+    token: await login('buyer@demo.test'),
+    body: { items: [] },
+  });
   // Sign in first, so the cart is kept for the buyer.
   await run(`document.querySelector('[aria-label="Sign in"]').click()`);
   await press('Demo buyer', 'dialog[open]');
@@ -529,6 +535,203 @@ async function warehouse() {
   step(`${label}: an order is taken, picked and packed, with a label`);
 }
 
+const API = process.env.API_URL ?? 'http://localhost:4000';
+async function call(path, { method = 'GET', token, body } = {}) {
+  const response = await fetch(`${API}/api/v1${path}`, {
+    method,
+    headers: {
+      'content-type': 'application/json',
+      ...(token && { authorization: `Bearer ${token}` }),
+    },
+    ...(body && { body: JSON.stringify(body) }),
+  });
+  const json = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(
+      `${method} ${path}: ${response.status} ${JSON.stringify(json)}`,
+    );
+  }
+  return json;
+}
+const login = async (email) =>
+  (
+    await call('/auth/login', {
+      method: 'POST',
+      body: { identifier: email, password: 'demo-password-123' },
+    })
+  ).tokens.accessToken;
+async function poll(read, label, ms = 60_000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    const value = await read().catch(() => undefined);
+    if (value) return value;
+    await wait(500);
+  }
+  throw new Error(`Timed out waiting for: ${label}`);
+}
+/** Fills a field found by its label text. */
+async function setByLabel(label, value) {
+  await until(
+    `[...document.querySelectorAll('label')].some((l) => l.innerText.includes(${JSON.stringify(label)}) && l.control)`,
+    `field "${label}"`,
+  );
+  await run(
+    `(() => { const l = [...document.querySelectorAll('label')].find((l) => l.innerText.includes(${JSON.stringify(label)}) && l.control); const e = l.control; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, ${JSON.stringify(value)}); e.dispatchEvent(new Event('input', { bubbles: true })); })()`,
+  );
+}
+
+/**
+ * The packed order goes to dispatch, is given to a driver, and is delivered from
+ * the driver app on a phone-sized screen, with the connection lost while the
+ * driver completes it. The recipient link then shows it delivered.
+ */
+async function delivery() {
+  const label = 'LK delivery';
+  const portal = process.env.PORTAL_URL ?? 'http://localhost:3001';
+  const driverApp = process.env.DRIVER_URL ?? 'http://localhost:3002';
+  const ops = await login('lk.ops@demo.test');
+  const packed = (await call('/staff/orders', { token: ops })).orders.find(
+    (o) => o.status === 'packed',
+  );
+  if (!packed) throw new Error('There is no packed order to dispatch.');
+  await call(`/staff/orders/${packed.id}/advance`, {
+    method: 'POST',
+    token: ops,
+    body: { to: 'ready_for_dispatch' },
+  });
+
+  // Dispatch gives it to the driver who is on a shift.
+  await viewport(1280);
+  await send('Page.navigate', { url: portal });
+  await wait(1000);
+  await run('localStorage.clear(); sessionStorage.clear()');
+  await send('Page.navigate', { url: portal });
+  await wait(1000);
+  await press('Sri Lanka operations');
+  await until(`document.body.innerText.includes('Dispatch')`, 'the portal');
+  await press('Dispatch', 'nav');
+  await see('Waiting for a driver');
+  await until(
+    `[...document.querySelectorAll('select option')].some((o) => o.innerText.startsWith('Kasun') && !o.disabled)`,
+    'the driver on a shift can be chosen',
+  );
+  // The driver who is off duty is listed but cannot be chosen.
+  const offDuty = await run(
+    `[...document.querySelectorAll('select option')].some((o) => o.innerText.startsWith('Dilani') && o.disabled)`,
+  );
+  if (!offDuty) throw new Error('A driver who is off duty could be chosen.');
+  await run(
+    `(() => { const o = [...document.querySelectorAll('select option')].find((o) => o.innerText.startsWith('Kasun') && !o.disabled); const s = o.parentElement; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, o.value); s.dispatchEvent(new Event('change', { bubbles: true })); })()`,
+  );
+  await poll(
+    async () =>
+      (await call('/staff/orders', { token: ops })).orders.find(
+        (o) => o.id === packed.id && o.driver,
+      ),
+    'the order is assigned',
+  );
+  step(
+    `${label}: dispatch gives it to the driver on a shift, not the one off duty`,
+  );
+
+  // The driver's phone.
+  await viewport(390);
+  await send('Page.navigate', { url: driverApp });
+  await wait(1000);
+  await run('localStorage.clear(); sessionStorage.clear()');
+  await send('Page.navigate', { url: driverApp });
+  await wait(1000);
+  await press('Driver, Sri Lanka');
+  await see('Accept job');
+  const errors = (await send('Page.getInstallabilityErrors'))
+    .installabilityErrors;
+  if (errors.length) {
+    throw new Error(
+      `The driver app cannot be installed: ${JSON.stringify(errors)}`,
+    );
+  }
+  step(`${label}: the driver app meets the install requirements`);
+  await press('Accept job');
+  await see('Collect parcel');
+  await press('Collect parcel');
+  await see('Start delivery');
+  await press('Start delivery');
+  await see('Complete delivery');
+  const mine = await run(
+    `document.querySelector('[data-testid=job]')?.dataset.order`,
+  );
+  if (mine !== packed.orderNumber) {
+    throw new Error('The driver sees a different job.');
+  }
+  const buyer = await login('buyer@demo.test');
+  const placed = (await call('/orders', { token: buyer })).orders.find(
+    (o) => o.id === packed.id,
+  );
+  step(`${label}: accept, collect and start, one after the other`);
+
+  // The connection is lost while the driver finishes.
+  await send('Network.enable');
+  await send('Network.emulateNetworkConditions', {
+    offline: true,
+    latency: 0,
+    downloadThroughput: -1,
+    uploadThroughput: -1,
+  });
+  await setByLabel('Delivery code from the recipient', placed.deliveryCode);
+  if (await run(`document.body.innerText.includes('Cash received')`)) {
+    await setByLabel(
+      'Cash received',
+      (placed.totals.grandTotal / 100).toFixed(2),
+    );
+  }
+  await press('Complete delivery');
+  await see('to send');
+  const still = (await call('/staff/orders', { token: ops })).orders.find(
+    (o) => o.id === packed.id,
+  );
+  if (still.status === 'delivered') {
+    throw new Error('It was delivered while the phone was offline.');
+  }
+  step(`${label}: finishing offline waits on the phone`);
+
+  await send('Network.emulateNetworkConditions', {
+    offline: false,
+    latency: 0,
+    downloadThroughput: -1,
+    uploadThroughput: -1,
+  });
+  const done = await poll(
+    async () =>
+      (await call('/staff/orders', { token: ops })).orders.find(
+        (o) => o.id === packed.id && o.status === 'delivered',
+      ),
+    'the delivery reaches the server once the connection is back',
+  );
+  const deliveries = done.history.filter((h) => h.status === 'delivered');
+  if (deliveries.length !== 1) {
+    throw new Error('The delivery was recorded more than once.');
+  }
+  await until(
+    `!document.body.innerText.includes('to send')`,
+    'the queue empties',
+  );
+  step(`${label}: back online, it is delivered exactly once`);
+
+  // The recipient's link shows it.
+  const link = await call(`/orders/${packed.id}/tracking-link`, {
+    method: 'POST',
+    token: buyer,
+  });
+  await viewport(390);
+  await open(new URL(link.url).pathname);
+  await see('Delivered');
+  const text = await run('document.body.innerText');
+  if (text.includes(placed.deliveryCode) || text.includes('+9477')) {
+    throw new Error('The recipient link shows private details.');
+  }
+  step(`${label}: the recipient link shows it delivered and nothing private`);
+}
+
 let failure;
 try {
   for (const market of MARKETS) {
@@ -539,6 +742,7 @@ try {
   await signedIn();
   await paying();
   await warehouse();
+  await delivery();
   if (problems.length)
     throw new Error(`The page threw errors:\n${problems.join('\n')}`);
 } catch (error) {

@@ -65,11 +65,11 @@ jobs:
       - run: pnpm infra:up
       - run: pnpm build
       - run: pnpm db:demo
-      - name: Start the API and the website
+      - name: Start the API, the website, the portal and the driver app
         run: |
           pnpm dev > dev.log 2>&1 &
           for i in $(seq 1 90); do
-            curl -sf http://localhost:4000/api/v1/health/live > /dev/null               && curl -sf http://localhost:3000/ > /dev/null && exit 0
+            curl -sf http://localhost:4000/api/v1/health/live > /dev/null               && curl -sf http://localhost:3000/ > /dev/null               && curl -sf http://localhost:3001/ > /dev/null               && curl -sf http://localhost:3002/ > /dev/null && exit 0
             sleep 2
           done
           cat dev.log

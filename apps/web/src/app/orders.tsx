@@ -20,6 +20,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useTrackOnce } from './analytics';
 import { PaymentPanel } from './payment-panel';
+import { ShareLink } from './share-link';
 import { SubstitutionPanel } from './substitution-panel';
 import { Page } from './parts';
 import { useStore } from './store';
@@ -37,7 +38,9 @@ export function useMyOrders() {
 const tone = (status: BuyerOrder['status']) =>
   status === 'delivered'
     ? 'success'
-    : status === 'cancelled' || status === 'delivery_failed'
+    : status === 'cancelled' ||
+        status === 'delivery_failed' ||
+        status === 'returned'
       ? 'error'
       : 'neutral';
 
@@ -80,6 +83,7 @@ export function OrderPanel({
   const active =
     order.status !== 'delivered' &&
     order.status !== 'cancelled' &&
+    order.status !== 'returned' &&
     order.status !== 'pending_payment';
 
   return (
@@ -99,6 +103,7 @@ export function OrderPanel({
       <OrderProgress status={order.status} />
       <PaymentPanel order={order} reload={reload} />
       <SubstitutionPanel order={order} reload={reload} />
+      {active ? <ShareLink order={order} /> : null}
 
       {active ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-primary-soft p-4">

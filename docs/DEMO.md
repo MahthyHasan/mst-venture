@@ -30,7 +30,8 @@ Each sign-in page has buttons for these. Password for all: `demo-password-123`.
 | qa.ops@demo.test | Qatar operations only |
 | lk.warehouse@demo.test | Warehouse staff in Sri Lanka |
 | lk.driver@demo.test | Driver in Sri Lanka |
-| qa.driver@demo.test | Driver in Qatar |
+| qa.driver@demo.test | Driver in Qatar (has a shift planned for now: start it in the app) |
+| lk.driver2@demo.test | Driver in Sri Lanka who is off duty (cannot be given jobs) |
 
 ## Five-minute script
 
@@ -101,6 +102,16 @@ Sign in as *Warehouse, Sri Lanka* and open *Fulfilment*.
 - **Bananas** are sold by weight: pick them, then type what they weigh on the scale (for example 940 g for a 1 kg unit). Cash on delivery is charged for the weight; a card payment is refunded if lighter and never charged more.
 - **Pack the order:** possible only when every item is settled. Enter the number of parcels and print the labels. The order then goes *Ready for dispatch* from *Orders*; its total is what is in the parcel, and the driver collects that amount.
 
+## Dispatch and delivery (portal and driver app)
+
+1. As *Warehouse, Sri Lanka* take, pick and pack an order (above). As *Sri Lanka operations*, open *Orders* and send it on (*Ready for dispatch*).
+2. Still as *Sri Lanka operations* open *Dispatch*. *Waiting for a driver* lists it. Choose **Kasun**: the driver who is off duty (**Dilani**) is listed but cannot be chosen, and says why. *Drivers and shifts* is where drivers get a phone number and vehicle and shifts are planned or ended.
+3. Open the driver app (http://localhost:3002, best at phone size) and sign in as *Driver, Sri Lanka*. The *Jobs* tab shows the job: **Accept job**, **Collect parcel**, **Start delivery**. In *Me* the driver can start or end a shift, take a break (nobody can then be given a job) and agree to share location.
+4. To finish, the delivery code is on the buyer's *My orders* page (as *Buyer*). Enter it in the app, add a photo if you like, and **Complete delivery**. With cash on delivery the amount must equal the total. Try it with the network switched off (browser developer tools, *Offline*): the app says it has something to send, and sends it once when the network returns.
+5. As *Buyer*, *My orders > Follow this delivery > Get a link* gives a link anyone can open without signing in. It shows the stage, the driver's first name and distance, and nothing about the buyer's account or payment.
+6. **Could not deliver?** in the app reports a reason. In *Dispatch > Board > Failed* choose *Try again* (a new slot) or *Bring parcel back*; the warehouse then checks the parcel in under *Fulfilment > Returned parcels*.
+7. **Cash:** *Cash > Hand over cash* in the app, then as *Warehouse, Sri Lanka* open *Cash* and record the amount counted. A match is reconciled; a difference is flagged.
+
 ## What is real and what is a stand-in
 
 | Area | In this demonstration |
@@ -109,10 +120,10 @@ Sign in as *Warehouse, Sri Lanka* and open *Fulfilment*.
 | Overselling | Prevented: simultaneous orders for the last unit produce exactly the available number of orders |
 | Card payment | **Stand-in.** The stand-in provider page and "Test card" charge nothing. Both are refused when `NODE_ENV=production`; a real provider per country is still to be added (P5-07, P5-08) |
 | Cash on delivery | Real flow: the driver must collect the exact total |
-| Notifications (SMS, email, push) | Not built. Order status refreshes every few seconds instead |
+| Notifications (SMS, email, push) | Messages are written to the log, not sent (P5-15). Driver alerts by web push need `VAPID_*` keys and a real phone; the SMS fallback is only logged |
 | Delivery areas and fees | Named areas with a fixed fee, not map zones |
 | Delivery slots, tax, coupons | Not built |
-| Maps and live location | Not built. The driver app opens the phone's maps app |
+| Maps and live location | The driver app opens the phone's maps app; the driver's position is shared only while delivering and the recipient sees a distance and a link to a map site, not a map picture (P2-02) |
 | Languages | Interface in English; product names also show in Arabic |
 | Product pictures | Staff add products and upload real photos in the portal (*Products*). Products without a photo show an illustrated tile. Photos are not resized yet |
 | Sign-in storage | Browser storage. Production should use secure cookies |

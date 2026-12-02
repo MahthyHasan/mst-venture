@@ -13,6 +13,7 @@ export default function robots(): MetadataRoute.Robots {
         '/checkout',
         '/cart',
         '/order-success',
+        '/track',
         '/verify',
         '/reset-password',
       ],

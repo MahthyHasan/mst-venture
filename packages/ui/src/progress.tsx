@@ -17,6 +17,7 @@ const stepOf: Record<OrderStatus, number> = {
   ready_for_dispatch: 1,
   out_for_delivery: 2,
   delivery_failed: 2,
+  returned: 2,
   delivered: 3,
   cancelled: -1,
 };
@@ -45,7 +46,9 @@ export function OrderProgress({ status }: { status: OrderStatus }) {
       <ol className="flex items-start">
         {STEPS.map((step, index) => {
           const reached = index <= current;
-          const failed = status === 'delivery_failed' && index === current;
+          const failed =
+            (status === 'delivery_failed' || status === 'returned') &&
+            index === current;
           return (
             <li
               key={step.label}
@@ -85,6 +88,12 @@ export function OrderProgress({ status }: { status: OrderStatus }) {
           );
         })}
       </ol>
+      {status === 'returned' ? (
+        <p className="mt-2 text-sm text-danger">
+          We could not deliver this order and it is back with us. If you paid,
+          the money will be returned.
+        </p>
+      ) : null}
       {status === 'delivery_failed' ? (
         <p className="mt-2 text-sm text-danger">
           The delivery did not succeed. We are arranging another attempt.

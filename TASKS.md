@@ -21,7 +21,7 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
 | Catalog (P2-05 to P2-13) | Products with categories, brands, variants, descriptions, Arabic texts, tax, price history, CSV import and search, per-market price and availability, stock | Resized images (P2-07), a maps provider (P2-02) |
 | Inventory (P3-01, P3-03) | Batches and expiry, FEFO, reserve, cancel, deliver, adjustments with approval, transfers, purchasing, alerts, no overselling | Orders are filled from one warehouse each (the zone's or the country default) |
 | Storefront and checkout (P4, P5) | Destination, saved cart per market, discount codes, delivery slots, server pricing, cash, card (stand-in provider), bank transfer, refunds, signed webhooks, daily check, messages (logged) | A real card provider in each country, real email and SMS |
-| Fulfilment and delivery (P6, P7) | Pick lists, scanning, short picks, replacements, weighing, packing and labels, status steps, driver assignment, code and cash proof | Offline, location, photos, camera scanning |
+| Fulfilment and delivery (P6, P7) | Pick lists, scanning, short picks, replacements, weighing, packing and labels, drivers, vehicles and shifts, dispatch, installable driver app with an offline queue, location while delivering, recipient tracking link, code, photo and fallback proof, failed deliveries (new slot or return with stock inspection), cash handover and counting, alerts (push and SMS) | Camera scanning, background location, a map picture for recipients, alerts on real phones |
 
 ## Progress summary
 
@@ -34,7 +34,7 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
 | P4 | Storefront and cart | 11 | 25 | 17-21 | In progress (8 of 11; open: P4-01 per-language addresses and full Arabic wording, P4-10 analytics tool, P4-11 Playwright) |
 | P5 | Checkout, orders and payments | 17 | 35 | 22-28 | In progress (14 of 17; open: P5-07 and P5-08 real card providers, P5-17 tests against them) |
 | P6 | Fulfilment | 6 | 15 | 29-31 | Done (6 of 6) |
-| P7 | Delivery and driver web app | 12 | 25 | 32-36 | Not started |
+| P7 | Delivery and driver web app | 12 | 25 | 32-36 | In progress (9 of 12; open: P7-03 install on real phones, P7-11 alerts on real phones, P7-12 field test, all needing real devices) |
 | P8 | Support, reporting and hardening | 11 | 25 | 37-41 | Not started |
 | P9 | Joint pilot and launch | 9 | 25 | 42-46 | Not started |
 | **Total** | | **116** | **230** | **46** | |
@@ -437,42 +437,54 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
 
 **Goal:** deliver, prove it and collect cash. **Exit:** field tests succeed on real phones with poor connectivity.
 
-- [ ] **P7-01 · Drivers, vehicles and shifts** (2 d)
+- [x] **P7-01 · Drivers, vehicles and shifts** (2 d)
   Records, availability and shift management per country.
   *Done when:* unavailable drivers cannot be assigned.
-- [ ] **P7-02 · Dispatch** (3 d)
+  *Status:* done: *Dispatch > Drivers and shifts* keeps vehicles (a number plate is one vehicle in a country), driver details (phone, vehicle, availability) and planned shifts; the driver starts a planned shift (from 30 minutes before it begins) and a manager can end one. A driver can be given a job only if they have details, are available, are on a started shift and their vehicle is not in maintenance; the tests refuse each case (on a break, no shift, shift ended, vehicle in maintenance, no details) and the portal lists the reason.
+- [x] **P7-02 · Dispatch** (3 d)
   Dispatch board with manual assignment and reassignment.
   *Done when:* cross-country assignment is impossible.
+  *Status:* done: *Dispatch > Board* shows waiting, assigned, on-the-road and failed deliveries with the drivers' state; a job is given, moved to another driver (the steps start again) or taken back until the driver starts it. A driver or staff member of another country cannot be used in either direction (tested, and added to the isolation tables). Each change is audited and the driver is alerted (P7-11).
 - [ ] **P7-03 · Driver app shell** (2 d)
   Installable web app with secure driver login.
   *Done when:* it installs on Android and iPhone.
-- [ ] **P7-04 · Delivery list and statuses** (3 d)
+  *Status:* built, not ticked: the driver app is an installable web app (manifest, icons, a service worker that keeps the screens but never any data, home-screen metadata for iPhone) with the sign-in used by staff; the browser test checks Chrome's install requirements. It still has to be installed on a real Android phone and iPhone (P7-12, `docs/FIELD_TEST.md`).
+- [x] **P7-04 · Delivery list and statuses** (3 d)
   Assigned jobs, accept, pickup, out for delivery, contact details and navigation link.
   *Done when:* drivers see only their jobs.
-- [ ] **P7-05 · Offline queue** (3 d)
+  *Status:* done: the driver app lists only the driver's own jobs, soonest slot first, with the contact (call link), a navigation link (opens the phone's maps app), the cash to collect and the parcel contents; the steps are *Accept job*, *Collect parcel*, *Start delivery* and are enforced in order by the server. Another driver, another country or a customer gets nothing (tested).
+- [x] **P7-05 · Offline queue** (3 d)
   Store status, proof and cash actions offline and sync them once.
   *Done when:* reconnecting creates no duplicates.
-- [ ] **P7-06 · Foreground location** (2 d)
+  *Status:* done: accept, collect, start, complete (code, cash, photo), fail and location are kept on the phone in IndexedDB and sent in order when the connection returns, each with its own request ID that the server answers once (a repeat is a `duplicate`, a refusal is shown to the driver with the reason, never dropped). Tested with repeated and simultaneous sends: one delivery, one payment record, one stock movement; the browser test completes a delivery with the connection cut and reconnects.
+- [x] **P7-06 · Foreground location** (2 d)
   Consent, location sharing during active delivery and a retention limit.
   *Done when:* sharing stops at completion.
-- [ ] **P7-07 · Customer tracking** (2 d)
+  *Status:* done: location is shared only after the driver agrees (an audited choice they can withdraw), only while that delivery is out for delivery and only from the driver's own phone while the app is open; the server refuses points before the start, from the future or after completion and tells the phone to stop. Points are deleted by the worker after `LOCATION_RETENTION_DAYS` (default 7). A web page cannot track in the background; that waits for the native app (R2-02).
+- [x] **P7-07 · Customer tracking** (2 d)
   Live status and map with last-updated time; expiring recipient link.
   *Done when:* the link exposes no buyer account or payment data.
-- [ ] **P7-08 · Proof of delivery** (2 d)
+  *Status:* done, within what is known: the buyer shares a link (*My orders > Follow this delivery*, and in the message that the order is on its way) signed with `TRACKING_SECRET`, valid 24 hours; it shows the stage, delivery time, the driver's first name and vehicle, and the last known distance with the time it was updated, and is tested to contain nothing of the buyer's account, payment, phone, address or delivery code. There is no map picture: the page links to a map site at the driver's position until a maps provider is chosen (P2-02).
+- [x] **P7-08 · Proof of delivery** (2 d)
   Recipient OTP, photo and an authorized fallback.
   *Done when:* wrong or repeated completion fails.
-- [ ] **P7-09 · Failed delivery** (2 d)
+  *Status:* done: the recipient's six-digit code is needed; a wrong code is counted and five block the order; a second completion is refused (nothing changes). A photo can be added (judged by its bytes, kept for staff who dispatch). With no code the driver asks, a manager allows or declines with a reason, and a photo is then required. The proof method, photo and time are kept on the order.
+- [x] **P7-09 · Failed delivery** (2 d)
   Reasons, rescheduling and return to warehouse with stock inspection.
   *Done when:* both paths update order and stock correctly.
-- [ ] **P7-10 · Cash collection** (2 d)
+  *Status:* done: the driver reports a reason (no one home, wrong address, refused, cannot pay, unreachable, access problem, other). A manager *tries again* in a new slot (the new place is booked, the old one freed, the job returns to dispatch; at most three attempts) or *brings the parcel back*; the warehouse checks the parcel in line by line (*Fulfilment > Returned parcels*): units to sell go back on the shelf, the rest are written off as a recorded loss with a reason, and the books balance (tested). Money already paid is asked back as a refund that a person approves; cash orders have none.
+- [x] **P7-10 · Cash collection** (2 d)
   Record cash, handover to the warehouse and report differences.
   *Done when:* every cash order reconciles or is flagged.
+  *Status:* done: the cash is recorded on the order at delivery (it must equal the total), stays with the driver until they hand it over (*Cash* tab), and the warehouse counts it (*Dispatch > Cash* or *Cash*): a match is reconciled, a difference or a difference the driver reports is flagged with a note; cash with a driver for over a day shows as overdue. Tested: every cash order is with a driver, in a handover, reconciled or flagged, and a handover is counted once.
 - [ ] **P7-11 · Driver alerts** (1 d)
   Web push with SMS fallback for new assignments.
   *Done when:* alerts arrive on tested devices.
+  *Status:* built, not ticked: a new job is announced when it is given. By web push when the phone has agreed and the server has `VAPID_*` keys (made with the command in `.env.example`; the push is written with Node's own cryptography and tested only against its own decryption), otherwise, or when the push fails, by SMS to the driver's number, once per assignment, retried if the provider is down. Real SMS needs a provider (P5-15, B-04). It has not been tried on real phones, which this task requires (P7-12).
 - [ ] **P7-12 · Field test** (1 d)
   Real routes in test conditions; log problems.
   *Done when:* blocking problems are fixed or scheduled. *Needs:* B-08.
+  *Status:* prepared, not done: `docs/FIELD_TEST.md` has the devices, the twelve things to try (including losing signal mid-delivery), the pass rules and a problem log to fill in. It needs the operations contact (B-08), drivers and phones (B-09), a staging address with HTTPS, and real alert keys.
 
 ## P8: Support, reporting and hardening (25 days)
 

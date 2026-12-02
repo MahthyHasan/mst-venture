@@ -12,6 +12,7 @@ const tones: Record<OrderStatus, Tone> = {
   ready_for_dispatch: 'warning',
   out_for_delivery: 'success',
   delivery_failed: 'error',
+  returned: 'error',
   delivered: 'success',
   cancelled: 'neutral',
 };
