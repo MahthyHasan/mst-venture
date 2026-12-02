@@ -1,7 +1,7 @@
 'use client';
 
 import type { CountryCode, Driver, Order, OrderStatus } from '@mst/contracts';
-import { Button, statusLabels, type SessionClient } from '@mst/ui';
+import { Badge, Button, statusLabels, type SessionClient } from '@mst/ui';
 
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
@@ -99,8 +99,20 @@ export function OrderActions({
           </select>
         </label>
       ) : null}
+      {order.driver && order.delivery?.stage ? (
+        <Badge tone="neutral">
+          {order.delivery.stage === 'assigned'
+            ? 'Waiting for the driver to accept'
+            : order.delivery.stage === 'accepted'
+              ? 'Accepted by the driver'
+              : 'Parcel collected'}
+        </Badge>
+      ) : null}
       {order.status === 'delivery_failed' ? (
         <>
+          <span className="text-sm text-muted">
+            Decide in Dispatch: try again or bring it back.
+          </span>
           <span className="text-sm text-muted">
             {order.history.at(-1)?.note ?? statusLabels[order.status]}
           </span>

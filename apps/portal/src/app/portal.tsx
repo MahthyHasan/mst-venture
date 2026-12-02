@@ -15,7 +15,9 @@ import {
 import { useState } from 'react';
 import { ActivityView } from './activity-view';
 import { CatalogView } from './catalog-view';
+import { CashView } from './cash-view';
 import { CouponsView } from './coupons-view';
+import { DispatchView } from './dispatch-view';
 import { FulfilmentView } from './fulfilment-view';
 import { InventoryView } from './inventory-view';
 import { InviteAccept } from './invite-accept';
@@ -34,6 +36,8 @@ type Page =
   | 'overview'
   | 'orders'
   | 'fulfilment'
+  | 'dispatch'
+  | 'cash'
   | 'products'
   | 'stock'
   | 'inventory'
@@ -50,6 +54,8 @@ const PAGES: { id: Page; label: string; icon: typeof Icon.home }[] = [
   { id: 'overview', label: 'Overview', icon: Icon.home },
   { id: 'orders', label: 'Orders', icon: Icon.list },
   { id: 'fulfilment', label: 'Fulfilment', icon: Icon.box },
+  { id: 'dispatch', label: 'Dispatch', icon: Icon.pin },
+  { id: 'cash', label: 'Cash', icon: Icon.tag },
   { id: 'products', label: 'Products', icon: Icon.box },
   { id: 'stock', label: 'Prices and stock', icon: Icon.tag },
   { id: 'inventory', label: 'Inventory', icon: Icon.box },
@@ -154,11 +160,18 @@ function Workspace({ client, user }: { client: SessionClient; user: User }) {
   const warehouse = user.roles.some(
     (r) => r.role === 'warehouse_staff' || r.role === 'order_manager',
   );
+  const dispatcher =
+    admin || user.roles.some((r) => r.role === 'delivery_manager');
+  const countsCash =
+    dispatcher || user.roles.some((r) => r.role === 'warehouse_staff');
   const pages = PAGES.filter(
     (p) =>
       (groupAdmin || !GROUP_ONLY.includes(p.id)) &&
       (admin || !ADMIN_ONLY.includes(p.id)) &&
-      (admin || warehouse || (p.id !== 'inventory' && p.id !== 'fulfilment')),
+      (admin || warehouse || (p.id !== 'inventory' && p.id !== 'fulfilment')) &&
+      (p.id !== 'dispatch' || dispatcher) &&
+      // Dispatch has its own Cash tab, so only others get a page of it.
+      (p.id !== 'cash' || (countsCash && !dispatcher)),
   );
 
   const nav = (
@@ -258,6 +271,10 @@ function Workspace({ client, user }: { client: SessionClient; user: User }) {
           <OrdersView client={client} userId={user.id} scope={scope} />
         ) : page === 'fulfilment' && (admin || warehouse) ? (
           <FulfilmentView client={client} user={user} scope={scope} />
+        ) : page === 'dispatch' && dispatcher ? (
+          <DispatchView client={client} user={user} scope={scope} />
+        ) : page === 'cash' && countsCash ? (
+          <CashView client={client} user={user} scope={scope} />
         ) : page === 'products' ? (
           <ProductsView
             client={client}

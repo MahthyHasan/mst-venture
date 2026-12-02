@@ -24,6 +24,7 @@ import {
 } from '@mst/ui';
 import { useEffect, useRef, useState } from 'react';
 import { COUNTRY_NAMES, type Scope } from './portal-shared';
+import { ReturnsView } from './returns-view';
 
 const TIME_ZONE: Record<CountryCode, string> = {
   LK: 'Asia/Colombo',
@@ -751,14 +752,52 @@ export function FulfilmentView({
   initialOrderId?: string;
 }) {
   const [orderId, setOrderId] = useState<string | undefined>(initialOrderId);
-  return orderId ? (
-    <PickScreen
-      client={client}
-      orderId={orderId}
-      user={user}
-      back={() => setOrderId(undefined)}
-    />
-  ) : (
-    <QueueView client={client} user={user} scope={scope} open={setOrderId} />
+  const [tab, setTab] = useState<'queue' | 'returns'>('queue');
+  if (orderId) {
+    return (
+      <PickScreen
+        client={client}
+        orderId={orderId}
+        user={user}
+        back={() => setOrderId(undefined)}
+      />
+    );
+  }
+  return (
+    <div className="flex flex-col gap-5">
+      <div
+        role="tablist"
+        aria-label="Fulfilment"
+        className="flex gap-6 overflow-x-auto border-b border-border"
+      >
+        {(
+          [
+            ['queue', 'Queue'],
+            ['returns', 'Returned parcels'],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            role="tab"
+            type="button"
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
+            className={`-mb-px shrink-0 border-b-2 py-3 font-medium whitespace-nowrap ${tab === id ? 'border-primary text-primary' : 'border-transparent hover:text-primary'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === 'queue' ? (
+        <QueueView
+          client={client}
+          user={user}
+          scope={scope}
+          open={setOrderId}
+        />
+      ) : (
+        <ReturnsView client={client} user={user} scope={scope} />
+      )}
+    </div>
   );
 }

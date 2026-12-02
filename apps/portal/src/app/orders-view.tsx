@@ -3,6 +3,7 @@
 import type { Order } from '@mst/contracts';
 import {
   Alert,
+  Button,
   Badge,
   Drawer,
   EmptyState,
@@ -38,7 +39,11 @@ const FILTERS = [
     statuses: ['ready_for_dispatch', 'delivery_failed'],
   },
   { id: 'road', label: 'On the road', statuses: ['out_for_delivery'] },
-  { id: 'done', label: 'Completed', statuses: ['delivered', 'cancelled'] },
+  {
+    id: 'done',
+    label: 'Completed',
+    statuses: ['delivered', 'cancelled', 'returned'],
+  },
   { id: 'all', label: 'All', statuses: [] },
 ] as const;
 
@@ -265,6 +270,10 @@ function OrderDetail({
         ) : null}
       </section>
 
+      {order.status === 'delivered' ? (
+        <ProofPhoto client={client} orderId={order.id} />
+      ) : null}
+
       <section>
         <h3 className="mb-1 text-sm font-semibold text-muted">History</h3>
         <ol className="border-s-2 border-primary ps-3 text-sm">
@@ -280,5 +289,45 @@ function OrderDetail({
         </ol>
       </section>
     </div>
+  );
+}
+
+/** The photo the driver took at the door, for people who dispatch. */
+function ProofPhoto({
+  client,
+  orderId,
+}: {
+  client: SessionClient;
+  orderId: string;
+}) {
+  const [photo, setPhoto] = useState<string>();
+  const { busy, error, run } = useAction();
+  return (
+    <section className="flex flex-col gap-2">
+      <Button
+        size="sm"
+        variant="secondary"
+        disabled={busy}
+        onClick={() =>
+          void run(async () => {
+            const proof = await client.call((api) =>
+              api.deliveryPhoto(orderId),
+            );
+            setPhoto(`data:${proof.contentType};base64,${proof.data}`);
+          })
+        }
+      >
+        Proof photo
+      </Button>
+      {error ? <Alert tone="error" title={error} /> : null}
+      {photo ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={photo}
+          alt="Parcel at the door"
+          className="max-w-xs rounded-xl"
+        />
+      ) : null}
+    </section>
   );
 }
