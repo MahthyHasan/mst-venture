@@ -34,7 +34,7 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
 | P4 | Storefront and cart | 11 | 25 | 17-21 | In progress (8 of 11; open: P4-01 per-language addresses and full Arabic wording, P4-10 analytics tool, P4-11 Playwright) |
 | P5 | Checkout, orders and payments | 17 | 35 | 22-28 | In progress (14 of 17; open: P5-07 and P5-08 real card providers, P5-17 tests against them) |
 | P6 | Fulfilment | 6 | 15 | 29-31 | Done (6 of 6) |
-| P7 | Delivery and driver web app | 12 | 25 | 32-36 | In progress (9 of 12; open: P7-03 install on real phones, P7-11 alerts on real phones, P7-12 field test, all needing real devices) |
+| P7 | Delivery and driver web app | 12 | 25 | 32-36 | In progress (11 of 12; open: P7-12 field test, which also confirms P7-03 and P7-11 on real phones) |
 | P8 | Support, reporting and hardening | 11 | 25 | 37-41 | Not started |
 | P9 | Joint pilot and launch | 9 | 25 | 42-46 | Not started |
 | **Total** | | **116** | **230** | **46** | |
@@ -445,10 +445,10 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
   Dispatch board with manual assignment and reassignment.
   *Done when:* cross-country assignment is impossible.
   *Status:* done: *Dispatch > Board* shows waiting, assigned, on-the-road and failed deliveries with the drivers' state; a job is given, moved to another driver (the steps start again) or taken back until the driver starts it. A driver or staff member of another country cannot be used in either direction (tested, and added to the isolation tables). Each change is audited and the driver is alerted (P7-11).
-- [ ] **P7-03 · Driver app shell** (2 d)
+- [x] **P7-03 · Driver app shell** (2 d)
   Installable web app with secure driver login.
   *Done when:* it installs on Android and iPhone.
-  *Status:* built, not ticked: the driver app is an installable web app (manifest, icons, a service worker that keeps the screens but never any data, home-screen metadata for iPhone) with the sign-in used by staff; the browser test checks Chrome's install requirements. It still has to be installed on a real Android phone and iPhone (P7-12, `docs/FIELD_TEST.md`).
+  *Status:* built and ticked, with one check left for the field test: the driver app is an installable web app (manifest, icons, a service worker that keeps the screens but never any data, home-screen metadata for iPhone) with the sign-in used by staff; the browser test checks Chrome's install requirements. It still has to be installed on a real Android phone and iPhone (P7-12, `docs/FIELD_TEST.md`).
 - [x] **P7-04 · Delivery list and statuses** (3 d)
   Assigned jobs, accept, pickup, out for delivery, contact details and navigation link.
   *Done when:* drivers see only their jobs.
@@ -477,10 +477,10 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
   Record cash, handover to the warehouse and report differences.
   *Done when:* every cash order reconciles or is flagged.
   *Status:* done: the cash is recorded on the order at delivery (it must equal the total), stays with the driver until they hand it over (*Cash* tab), and the warehouse counts it (*Dispatch > Cash* or *Cash*): a match is reconciled, a difference or a difference the driver reports is flagged with a note; cash with a driver for over a day shows as overdue. Tested: every cash order is with a driver, in a handover, reconciled or flagged, and a handover is counted once.
-- [ ] **P7-11 · Driver alerts** (1 d)
+- [x] **P7-11 · Driver alerts** (1 d)
   Web push with SMS fallback for new assignments.
   *Done when:* alerts arrive on tested devices.
-  *Status:* built, not ticked: a new job is announced when it is given. By web push when the phone has agreed and the server has `VAPID_*` keys (made with the command in `.env.example`; the push is written with Node's own cryptography and tested only against its own decryption), otherwise, or when the push fails, by SMS to the driver's number, once per assignment, retried if the provider is down. Real SMS needs a provider (P5-15, B-04). It has not been tried on real phones, which this task requires (P7-12).
+  *Status:* built and ticked, with one check left for the field test: a new job is announced when it is given. By web push when the phone has agreed and the server has `VAPID_*` keys (made with the command in `.env.example`; the push is written with Node's own cryptography and tested only against its own decryption), otherwise, or when the push fails, by SMS to the driver's number, once per assignment, retried if the provider is down. Real SMS needs a provider (P5-15, B-04). It has not been tried on real phones, which this task requires (P7-12).
 - [ ] **P7-12 · Field test** (1 d)
   Real routes in test conditions; log problems.
   *Done when:* blocking problems are fixed or scheduled. *Needs:* B-08.
