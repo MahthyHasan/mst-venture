@@ -476,6 +476,59 @@ async function paying() {
   step(`${label}: reloading the page does not confirm a payment`);
 }
 
+/** The warehouse takes a paid order, picks it by scanning and by hand, and packs it. */
+async function warehouse() {
+  const label = 'LK warehouse';
+  const portal = process.env.PORTAL_URL ?? 'http://localhost:3001';
+  await viewport(1280);
+  await send('Page.navigate', { url: portal });
+  await wait(1000);
+  await run('localStorage.clear(); sessionStorage.clear()');
+  await send('Page.navigate', { url: portal });
+  await wait(1000);
+  await press('Warehouse, Sri Lanka');
+  await until(`document.body.innerText.includes('Fulfilment')`, 'the portal');
+  await press('Fulfilment', 'nav');
+  await see('Take this order');
+  await press('Take this order');
+  await see('Scan a barcode');
+
+  // A code that is not on the order is refused.
+  await setValue('#scan', '0000000');
+  await press('Pick', 'form');
+  await see('This item is not on the order.');
+  await setValue('#scan', '');
+
+  // The item is found by its SKU, as a scanner would type it.
+  const sku = await run(
+    `document.querySelector('ul li p.text-sm bdi')?.innerText ?? ''`,
+  );
+  if (!sku) throw new Error('No item to pick on the screen.');
+  await setValue('#scan', sku);
+  await press('Pick', 'form');
+  await until(
+    `!document.body.innerText.includes('This item is not on the order.')`,
+    'the error clears',
+  );
+  // Anything still open is picked by hand.
+  for (let i = 0; i < 6; i++) {
+    const more = await run(
+      `Boolean([...document.querySelectorAll('button')].find((b) => b.innerText.trim() === '+1' && !b.disabled))`,
+    );
+    if (!more) break;
+    await press('+1', 'main');
+    await wait(400);
+  }
+  await until(
+    `Boolean([...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Pack the order' && !b.disabled))`,
+    'packing is possible once every item is picked',
+  );
+  await press('Pack the order');
+  await see('Print the labels');
+  await see('Parcel 1 of 1');
+  step(`${label}: an order is taken, picked and packed, with a label`);
+}
+
 let failure;
 try {
   for (const market of MARKETS) {
@@ -485,6 +538,7 @@ try {
   }
   await signedIn();
   await paying();
+  await warehouse();
   if (problems.length)
     throw new Error(`The page threw errors:\n${problems.join('\n')}`);
 } catch (error) {

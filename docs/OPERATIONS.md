@@ -68,6 +68,15 @@ Every staff action that changes orders, stock, prices or products, and every sig
 - **Bank-transfer receipts** are private: they are shown to staff with access to payments only, never as public files.
 - **Messages** are written by the worker from the outbox with retries. Until an email and SMS provider is configured they are only logged (masked recipient and subject). Arabic wording is a draft for a native speaker to review.
 
+## Fulfilment
+
+- A paid order waits in the queue until someone takes it (one person only). A manager can give it to someone else. Orders are packed only from the pick list, once every item is picked, reported short, or settled with the buyer.
+- **Short items** leave the reserved stock as a recorded loss (movement kind *adjustment*, with the reason). If the goods turn up, correct stock through *Inventory > Corrections*, which needs a second person's approval.
+- **Replacements:** the buyer has 30 minutes. The worker (every minute) treats unanswered offers as declined. A replacement is charged at its price or the original's, whichever is lower.
+- **Packing changes the order:** its lines and total become what is in the parcel (the original total is kept), a discount code is recalculated, and money already paid beyond the new total is refunded: at once for card, and as a refund waiting for approval in *Payments > Refunds* for a bank transfer. Cash on delivery simply collects the new total.
+- **Weighed goods** are charged for the weight measured. A payment already made online is never charged more (that needs provider support, a decision still to be made); cash on delivery follows the scale.
+- Barcodes are set per product by the group admin; scanners that type into the scan box work, and typing a SKU always works.
+
 ## Local services
 
 ```bash

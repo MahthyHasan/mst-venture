@@ -91,6 +91,16 @@ Sign in as *Warehouse, Sri Lanka* or as the group admin and open *Inventory*.
 - **Payment settings:** *Setup > Payment settings* (group admin) switches cash on delivery, sets the largest cash order and the bank details.
 - **Messages:** the worker writes a line for each message it would send (masked address and subject only); nothing is really sent yet.
 
+## Picking, replacements and packing (portal)
+
+Sign in as *Warehouse, Sri Lanka* and open *Fulfilment*.
+
+- **Queue:** paid orders, earliest delivery time first. *Take this order* gives it to you alone; if someone else already took it you are told. Managers (*Group admin*, *Sri Lanka operations*) can give an order to someone.
+- **Picking:** each item shows the batch to take it from (earliest expiry first). Type or scan a SKU or barcode in the box (for example `RICE-5KG`) and press *Pick*; an item that is not on the order is refused. *+1* and *All* pick by hand.
+- **Cannot find it:** report how many were found and why. The missing units come out of stock as a recorded loss. Then *Offer a replacement*: choose a product; the buyer sees the offer under *My orders* (website) and has 30 minutes to accept or decline. Accepting sets the replacement aside and you scan it; declining or waiting leaves the item out and the money is returned.
+- **Bananas** are sold by weight: pick them, then type what they weigh on the scale (for example 940 g for a 1 kg unit). Cash on delivery is charged for the weight; a card payment is refunded if lighter and never charged more.
+- **Pack the order:** possible only when every item is settled. Enter the number of parcels and print the labels. The order then goes *Ready for dispatch* from *Orders*; its total is what is in the parcel, and the driver collects that amount.
+
 ## What is real and what is a stand-in
 
 | Area | In this demonstration |

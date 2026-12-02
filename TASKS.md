@@ -21,7 +21,7 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
 | Catalog (P2-05 to P2-13) | Products with categories, brands, variants, descriptions, Arabic texts, tax, price history, CSV import and search, per-market price and availability, stock | Resized images (P2-07), a maps provider (P2-02) |
 | Inventory (P3-01, P3-03) | Batches and expiry, FEFO, reserve, cancel, deliver, adjustments with approval, transfers, purchasing, alerts, no overselling | Orders are filled from one warehouse each (the zone's or the country default) |
 | Storefront and checkout (P4, P5) | Destination, saved cart per market, discount codes, delivery slots, server pricing, cash, card (stand-in provider), bank transfer, refunds, signed webhooks, daily check, messages (logged) | A real card provider in each country, real email and SMS |
-| Fulfilment and delivery (P6, P7) | Status steps, driver assignment, code and cash proof | Pick lists, substitutions, offline, location, photos |
+| Fulfilment and delivery (P6, P7) | Pick lists, scanning, short picks, replacements, weighing, packing and labels, status steps, driver assignment, code and cash proof | Offline, location, photos, camera scanning |
 
 ## Progress summary
 
@@ -33,7 +33,7 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
 | P3 | Inventory and procurement | 12 | 20 | 13-16 | Done (12 of 12) |
 | P4 | Storefront and cart | 11 | 25 | 17-21 | In progress (8 of 11; open: P4-01 per-language addresses and full Arabic wording, P4-10 analytics tool, P4-11 Playwright) |
 | P5 | Checkout, orders and payments | 17 | 35 | 22-28 | In progress (14 of 17; open: P5-07 and P5-08 real card providers, P5-17 tests against them) |
-| P6 | Fulfilment | 6 | 15 | 29-31 | Not started |
+| P6 | Fulfilment | 6 | 15 | 29-31 | Done (6 of 6) |
 | P7 | Delivery and driver web app | 12 | 25 | 32-36 | Not started |
 | P8 | Support, reporting and hardening | 11 | 25 | 37-41 | Not started |
 | P9 | Joint pilot and launch | 9 | 25 | 42-46 | Not started |
@@ -408,24 +408,30 @@ A runnable demonstration covers the core journey: see [docs/DEMO.md](docs/DEMO.m
 
 **Goal:** turn paid orders into packed parcels. **Exit:** an order with a substitution reaches "ready for dispatch" with correct stock and money.
 
-- [ ] **P6-01 · Pick lists** (3 d)
+- [x] **P6-01 · Pick lists** (3 d)
   Warehouse queue and assignment by delivery slot, showing batches to pick.
   *Done when:* two staff cannot claim the same order.
-- [ ] **P6-02 · Picking screen** (3 d)
+  *Status:* done: *Fulfilment* in the portal lists paid orders, earliest delivery slot first (orders without a slot last), and an order is taken by one person only: it moves from confirmed to picking in the same transaction that writes its pick list, which exists once per order (tested with six people taking it at once). A manager can give an order to someone in the same country. The pick list shows, for each item, the batches to take it from, earliest expiry first. The old *Start picking* button now does the same thing.
+- [x] **P6-02 · Picking screen** (3 d)
   Phone or tablet screen with barcode scan or manual entry and short-pick reporting.
   *Done when:* wrong items are rejected.
-- [ ] **P6-03 · Packing and labels** (2 d)
+  *Status:* done: a screen for phone or tablet with a scan box (a barcode scanner that types, or typing a barcode or SKU), picking by hand with +1 or All, and *Cannot find it* for short picks. An item that is not on the order is refused, and so is picking more than was ordered. Scanning with the phone's camera is not included. Products have an optional barcode (group admin sets it; the demonstration has examples).
+- [x] **P6-03 · Packing and labels** (2 d)
   Packing confirmation, parcel count and printable label.
   *Done when:* only fully resolved orders can be packed.
-- [ ] **P6-04 · Substitutions** (3 d)
+  *Status:* done: *Pack the order* with a parcel count is possible only when every line is picked, reported short, or settled with the buyer; the old "mark as packed" shortcut is closed. Labels (parcel number, recipient, address, delivery time) print from the browser. Packing also settles the money (see P6-04, P6-05).
+- [x] **P6-04 · Substitutions** (3 d)
   Propose replacements, get buyer approval with a time limit, adjust stock and money.
   *Done when:* approve, reject and timeout paths work.
-- [ ] **P6-05 · Variable weight** (3 d)
+  *Status:* done: for items that are short, the picker offers a replacement; the buyer gets a message and 30 minutes to accept or decline on the order page. The buyer pays the replacement's price or the original's, whichever is lower. Accepting sets the replacement's stock aside; declining or no answer (a job treats it as declined, once) leaves the item out and it is refunded. Missing units leave the reserved stock as a recorded loss, to be corrected by a count if they turn up. The order's lines and total follow what is in the parcel, with the original total kept; a discount code is recalculated; a card or test payment is refunded the difference at once, a bank transfer's refund waits for a person to approve.
+- [x] **P6-05 · Variable weight** (3 d)
   Record measured weight and capture less, charge extra or refund according to provider ability.
   *Done when:* totals match payment records. *Needs:* B-02.
-- [ ] **P6-06 · Fulfilment tests** (1 d)
+  *Status:* done, within what is known: products sold by weight (`unitWeightGrams`) must be weighed before packing, an impossible weight is refused, and the line is charged for what was weighed. Lighter: a card payment is refunded the difference, cash on delivery is lower. Heavier: cash on delivery is charged the extra; a payment already made online is capped at what was authorised, because charging extra after payment depends on the provider (B-02, still to be decided). Totals match payment records in the tests.
+- [x] **P6-06 · Fulfilment tests** (1 d)
   Order-to-ready tests including shortages.
   *Done when:* stock and money reconcile.
+  *Status:* done: order-to-ready tests cover the queue, taking, scanning, shortages, replacements (accepted, declined, timed out, sold out), weight, packing, labels, cancelling part-way, delivery, and a full road with a shortage, a replacement and a weight, checking that the stock books balance and that what was paid less what came back equals the parcel's total. HTTP tests cover who may do what.
 
 ## P7: Delivery and driver web app (25 days)
 
