@@ -16,6 +16,7 @@ import { useState } from 'react';
 import { ActivityView } from './activity-view';
 import { CatalogView } from './catalog-view';
 import { CouponsView } from './coupons-view';
+import { FulfilmentView } from './fulfilment-view';
 import { InventoryView } from './inventory-view';
 import { InviteAccept } from './invite-accept';
 import { MessagesView } from './messages-view';
@@ -32,6 +33,7 @@ import { StockView } from './stock-view';
 type Page =
   | 'overview'
   | 'orders'
+  | 'fulfilment'
   | 'products'
   | 'stock'
   | 'inventory'
@@ -47,6 +49,7 @@ type Page =
 const PAGES: { id: Page; label: string; icon: typeof Icon.home }[] = [
   { id: 'overview', label: 'Overview', icon: Icon.home },
   { id: 'orders', label: 'Orders', icon: Icon.list },
+  { id: 'fulfilment', label: 'Fulfilment', icon: Icon.box },
   { id: 'products', label: 'Products', icon: Icon.box },
   { id: 'stock', label: 'Prices and stock', icon: Icon.tag },
   { id: 'inventory', label: 'Inventory', icon: Icon.box },
@@ -148,12 +151,14 @@ function Workspace({ client, user }: { client: SessionClient; user: User }) {
   const admin = user.roles.some(
     (r) => r.role === 'super_admin' || r.role === 'country_admin',
   );
-  const warehouse = user.roles.some((r) => r.role === 'warehouse_staff');
+  const warehouse = user.roles.some(
+    (r) => r.role === 'warehouse_staff' || r.role === 'order_manager',
+  );
   const pages = PAGES.filter(
     (p) =>
       (groupAdmin || !GROUP_ONLY.includes(p.id)) &&
       (admin || !ADMIN_ONLY.includes(p.id)) &&
-      (admin || warehouse || p.id !== 'inventory'),
+      (admin || warehouse || (p.id !== 'inventory' && p.id !== 'fulfilment')),
   );
 
   const nav = (
@@ -251,6 +256,8 @@ function Workspace({ client, user }: { client: SessionClient; user: User }) {
           />
         ) : page === 'orders' ? (
           <OrdersView client={client} userId={user.id} scope={scope} />
+        ) : page === 'fulfilment' && (admin || warehouse) ? (
+          <FulfilmentView client={client} user={user} scope={scope} />
         ) : page === 'products' ? (
           <ProductsView
             client={client}

@@ -31,6 +31,8 @@ export interface DetailsForm {
   taxCategoryId: string;
   isPerishable: boolean;
   isVariableWeight: boolean;
+  barcode: string;
+  unitWeightGrams: string;
   variantGroup: string;
   variantLabel: string;
 }
@@ -42,6 +44,8 @@ export const emptyDetails: DetailsForm = {
   taxCategoryId: '',
   isPerishable: false,
   isVariableWeight: false,
+  barcode: '',
+  unitWeightGrams: '',
   variantGroup: '',
   variantLabel: '',
 };
@@ -53,6 +57,8 @@ export const detailsOf = (item: StockItem): DetailsForm => ({
   taxCategoryId: item.taxCategoryId ?? '',
   isPerishable: item.isPerishable ?? false,
   isVariableWeight: item.isVariableWeight ?? false,
+  barcode: item.barcode ?? '',
+  unitWeightGrams: item.unitWeightGrams ? String(item.unitWeightGrams) : '',
   variantGroup: item.variantGroup ?? '',
   variantLabel: item.variantLabel ?? '',
 });
@@ -65,6 +71,10 @@ export const detailsForCreate = (d: DetailsForm) => ({
   ...(d.taxCategoryId && { taxCategoryId: d.taxCategoryId }),
   isPerishable: d.isPerishable,
   isVariableWeight: d.isVariableWeight,
+  ...(d.barcode.trim() && { barcode: d.barcode.trim() }),
+  ...(Number(d.unitWeightGrams) > 0 && {
+    unitWeightGrams: Number(d.unitWeightGrams),
+  }),
   ...(d.variantGroup.trim() && { variantGroup: d.variantGroup.trim() }),
   ...(d.variantLabel.trim() && { variantLabel: d.variantLabel.trim() }),
 });
@@ -77,6 +87,9 @@ export const detailsForUpdate = (d: DetailsForm) => ({
   taxCategoryId: d.taxCategoryId || null,
   isPerishable: d.isPerishable,
   isVariableWeight: d.isVariableWeight,
+  barcode: d.barcode.trim() || null,
+  unitWeightGrams:
+    Number(d.unitWeightGrams) > 0 ? Number(d.unitWeightGrams) : null,
   variantGroup: d.variantGroup.trim() || null,
   variantLabel: d.variantLabel.trim() || null,
 });
@@ -195,6 +208,24 @@ export function DetailsFields({
           />
           Sold by weight
         </label>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <TextField
+          label="Barcode (optional)"
+          dir="ltr"
+          hint="Scanned when picking"
+          value={value.barcode}
+          onChange={(e) => set('barcode', e.target.value)}
+        />
+        {value.isVariableWeight ? (
+          <TextField
+            label="Weight of one unit (grams)"
+            inputMode="numeric"
+            hint="Needed to charge for what is weighed"
+            value={value.unitWeightGrams}
+            onChange={(e) => set('unitWeightGrams', e.target.value)}
+          />
+        ) : null}
       </div>
     </div>
   );

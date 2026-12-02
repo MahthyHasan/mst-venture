@@ -29,13 +29,9 @@ export type Scope = CountryCode | 'all';
 export type Act = (request: Parameters<SessionClient['call']>[0]) => void;
 
 export const NEXT_STEP: Partial<
-  Record<
-    OrderStatus,
-    { to: 'picking' | 'packed' | 'ready_for_dispatch'; label: string }
-  >
+  Record<OrderStatus, { to: 'picking' | 'ready_for_dispatch'; label: string }>
 > = {
   confirmed: { to: 'picking', label: 'Start picking' },
-  picking: { to: 'packed', label: 'Mark as packed' },
   packed: { to: 'ready_for_dispatch', label: 'Ready for dispatch' },
 };
 
@@ -55,25 +51,30 @@ export function OrderActions({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {step ? (
-        <>
-          <Button
-            size="sm"
-            disabled={busy}
-            onClick={() => act((api) => api.advanceOrder(order.id, step.to))}
-          >
-            {step.label}
-          </Button>
-          <Button
-            size="sm"
-            variant="danger"
-            disabled={busy}
-            onClick={() =>
-              act((api) => api.advanceOrder(order.id, 'cancelled'))
-            }
-          >
-            Cancel
-          </Button>
-        </>
+        <Button
+          size="sm"
+          disabled={busy}
+          onClick={() => act((api) => api.advanceOrder(order.id, step.to))}
+        >
+          {step.label}
+        </Button>
+      ) : null}
+      {order.status === 'picking' ? (
+        <span className="text-sm text-muted">
+          Being picked: continue in Fulfilment
+        </span>
+      ) : null}
+      {order.status === 'confirmed' ||
+      order.status === 'picking' ||
+      order.status === 'packed' ? (
+        <Button
+          size="sm"
+          variant="danger"
+          disabled={busy}
+          onClick={() => act((api) => api.advanceOrder(order.id, 'cancelled'))}
+        >
+          Cancel
+        </Button>
       ) : null}
       {order.status === 'ready_for_dispatch' ? (
         <label className="flex items-center gap-2 text-sm font-medium">
